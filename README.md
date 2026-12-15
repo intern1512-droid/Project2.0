@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # AI-Based Multi-Object Detection and Movement Tracking System
 
 Modular Computer Vision + Full-Stack Python system built with **YOLOv8n**, **BoT-SORT**, **OpenCV**, **EasyOCR**, **NumPy**, **Matplotlib**, **FastAPI**, **PostgreSQL**, **ReportLab**, **imageio-ffmpeg**, **HTML/CSS/vanilla JS**, and **Chart.js**.
@@ -90,3 +91,6 @@ OCR accuracy depends heavily on source video resolution, plate pixel size, light
 - **Night & glare video:** Low light, headlight glare, and IR reflection reduce contrast and cause character misreads.
 - **Angled / skewed plates:** Steep perspective angles or partially occluded plates degrade character segmentation.
 - **Low-confidence reads:** Plates below `ANPR_LOW_CONFIDENCE_THRESHOLD` or failing Indian format validation are flagged as **uncertain** in the UI and reports rather than presented as verified.
+=======
+# Project1
+>>>>>>> 611825f6ba4a6bbe19bcb10584168ea242aacfb5
