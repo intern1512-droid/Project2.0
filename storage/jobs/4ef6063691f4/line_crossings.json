@@ -1,0 +1,741 @@
+{
+  "line": {
+    "x1": 313.2,
+    "y1": 20.8,
+    "x2": 812.8,
+    "y2": 166.8
+  },
+  "total_in": 111,
+  "total_out": 8,
+  "net": 103,
+  "by_class": {
+    "bus": {
+      "in": 3,
+      "out": 0
+    },
+    "car": {
+      "in": 105,
+      "out": 6
+    },
+    "person": {
+      "in": 3,
+      "out": 2
+    }
+  },
+  "events": [
+    {
+      "track_id": 8,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 2
+    },
+    {
+      "track_id": 1,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 13
+    },
+    {
+      "track_id": 7,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 22
+    },
+    {
+      "track_id": 19,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 27
+    },
+    {
+      "track_id": 21,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 35
+    },
+    {
+      "track_id": 32,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 40
+    },
+    {
+      "track_id": 34,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 46
+    },
+    {
+      "track_id": 42,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 52
+    },
+    {
+      "track_id": 2,
+      "class_name": "person",
+      "direction": "IN",
+      "frame_index": 55
+    },
+    {
+      "track_id": 55,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 63
+    },
+    {
+      "track_id": 66,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 72
+    },
+    {
+      "track_id": 70,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 81
+    },
+    {
+      "track_id": 77,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 82
+    },
+    {
+      "track_id": 76,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 87
+    },
+    {
+      "track_id": 88,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 93
+    },
+    {
+      "track_id": 89,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 97
+    },
+    {
+      "track_id": 95,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 99
+    },
+    {
+      "track_id": 111,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 122
+    },
+    {
+      "track_id": 130,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 124
+    },
+    {
+      "track_id": 124,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 129
+    },
+    {
+      "track_id": 141,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 136
+    },
+    {
+      "track_id": 133,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 138
+    },
+    {
+      "track_id": 156,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 146
+    },
+    {
+      "track_id": 143,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 150
+    },
+    {
+      "track_id": 123,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 154
+    },
+    {
+      "track_id": 179,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 162
+    },
+    {
+      "track_id": 171,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 171
+    },
+    {
+      "track_id": 188,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 174
+    },
+    {
+      "track_id": 195,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 190
+    },
+    {
+      "track_id": 223,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 200
+    },
+    {
+      "track_id": 249,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 210
+    },
+    {
+      "track_id": 280,
+      "class_name": "car",
+      "direction": "OUT",
+      "frame_index": 232
+    },
+    {
+      "track_id": 308,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 239
+    },
+    {
+      "track_id": 352,
+      "class_name": "car",
+      "direction": "OUT",
+      "frame_index": 295
+    },
+    {
+      "track_id": 359,
+      "class_name": "car",
+      "direction": "OUT",
+      "frame_index": 310
+    },
+    {
+      "track_id": 361,
+      "class_name": "car",
+      "direction": "OUT",
+      "frame_index": 322
+    },
+    {
+      "track_id": 368,
+      "class_name": "person",
+      "direction": "IN",
+      "frame_index": 358
+    },
+    {
+      "track_id": 428,
+      "class_name": "car",
+      "direction": "OUT",
+      "frame_index": 429
+    },
+    {
+      "track_id": 405,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 550
+    },
+    {
+      "track_id": 431,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 561
+    },
+    {
+      "track_id": 615,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 653
+    },
+    {
+      "track_id": 619,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 662
+    },
+    {
+      "track_id": 622,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 670
+    },
+    {
+      "track_id": 623,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 686
+    },
+    {
+      "track_id": 649,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 720
+    },
+    {
+      "track_id": 653,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 725
+    },
+    {
+      "track_id": 671,
+      "class_name": "car",
+      "direction": "OUT",
+      "frame_index": 725
+    },
+    {
+      "track_id": 662,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 730
+    },
+    {
+      "track_id": 673,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 738
+    },
+    {
+      "track_id": 670,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 739
+    },
+    {
+      "track_id": 674,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 745
+    },
+    {
+      "track_id": 679,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 747
+    },
+    {
+      "track_id": 692,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 755
+    },
+    {
+      "track_id": 688,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 757
+    },
+    {
+      "track_id": 698,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 763
+    },
+    {
+      "track_id": 703,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 766
+    },
+    {
+      "track_id": 708,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 771
+    },
+    {
+      "track_id": 718,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 783
+    },
+    {
+      "track_id": 723,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 787
+    },
+    {
+      "track_id": 743,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 793
+    },
+    {
+      "track_id": 744,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 804
+    },
+    {
+      "track_id": 745,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 804
+    },
+    {
+      "track_id": 764,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 818
+    },
+    {
+      "track_id": 781,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 823
+    },
+    {
+      "track_id": 789,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 840
+    },
+    {
+      "track_id": 786,
+      "class_name": "person",
+      "direction": "IN",
+      "frame_index": 849
+    },
+    {
+      "track_id": 742,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 882
+    },
+    {
+      "track_id": 853,
+      "class_name": "bus",
+      "direction": "IN",
+      "frame_index": 896
+    },
+    {
+      "track_id": 914,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 953
+    },
+    {
+      "track_id": 951,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1028
+    },
+    {
+      "track_id": 1087,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1369
+    },
+    {
+      "track_id": 1350,
+      "class_name": "person",
+      "direction": "OUT",
+      "frame_index": 1375
+    },
+    {
+      "track_id": 968,
+      "class_name": "bus",
+      "direction": "IN",
+      "frame_index": 1387
+    },
+    {
+      "track_id": 1281,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1400
+    },
+    {
+      "track_id": 1352,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1420
+    },
+    {
+      "track_id": 1365,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1427
+    },
+    {
+      "track_id": 1398,
+      "class_name": "bus",
+      "direction": "IN",
+      "frame_index": 1435
+    },
+    {
+      "track_id": 1402,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1440
+    },
+    {
+      "track_id": 1417,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1451
+    },
+    {
+      "track_id": 1418,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1451
+    },
+    {
+      "track_id": 1433,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1458
+    },
+    {
+      "track_id": 1435,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1460
+    },
+    {
+      "track_id": 1437,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1466
+    },
+    {
+      "track_id": 1442,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1470
+    },
+    {
+      "track_id": 1449,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1475
+    },
+    {
+      "track_id": 1452,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1480
+    },
+    {
+      "track_id": 1455,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1483
+    },
+    {
+      "track_id": 1459,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1488
+    },
+    {
+      "track_id": 1479,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1501
+    },
+    {
+      "track_id": 1508,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1507
+    },
+    {
+      "track_id": 1500,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1510
+    },
+    {
+      "track_id": 1524,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1516
+    },
+    {
+      "track_id": 1539,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1526
+    },
+    {
+      "track_id": 1537,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1529
+    },
+    {
+      "track_id": 1541,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1534
+    },
+    {
+      "track_id": 1543,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1540
+    },
+    {
+      "track_id": 1546,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1545
+    },
+    {
+      "track_id": 1554,
+      "class_name": "person",
+      "direction": "OUT",
+      "frame_index": 1552
+    },
+    {
+      "track_id": 1548,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1553
+    },
+    {
+      "track_id": 1549,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1554
+    },
+    {
+      "track_id": 1553,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1564
+    },
+    {
+      "track_id": 1556,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1564
+    },
+    {
+      "track_id": 1561,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1575
+    },
+    {
+      "track_id": 1569,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1590
+    },
+    {
+      "track_id": 1572,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1590
+    },
+    {
+      "track_id": 1579,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1604
+    },
+    {
+      "track_id": 1582,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1606
+    },
+    {
+      "track_id": 1592,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1624
+    },
+    {
+      "track_id": 1595,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1626
+    },
+    {
+      "track_id": 1596,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1628
+    },
+    {
+      "track_id": 1602,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1635
+    },
+    {
+      "track_id": 1606,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1644
+    },
+    {
+      "track_id": 1614,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1651
+    },
+    {
+      "track_id": 1617,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1655
+    },
+    {
+      "track_id": 1611,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1664
+    },
+    {
+      "track_id": 1619,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1665
+    },
+    {
+      "track_id": 1635,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1679
+    },
+    {
+      "track_id": 1637,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1688
+    },
+    {
+      "track_id": 1657,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1743
+    }
+  ]
+}

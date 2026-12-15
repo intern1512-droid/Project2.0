@@ -1,0 +1,46 @@
+[
+  {
+    "name": "Walkway Zone",
+    "type": "area",
+    "color": "#22c55e",
+    "shape": "polygon",
+    "points": [
+      [
+        560.0,
+        200.0
+      ],
+      [
+        680.0,
+        200.0
+      ],
+      [
+        680.0,
+        280.0
+      ],
+      [
+        560.0,
+        280.0
+      ]
+    ],
+    "zone_id": "724dc2fc30",
+    "class_filter": []
+  },
+  {
+    "name": "Crossing Gate",
+    "type": "line",
+    "color": "#38bdf8",
+    "shape": "line",
+    "points": [
+      [
+        620.0,
+        0.0
+      ],
+      [
+        620.0,
+        432.0
+      ]
+    ],
+    "zone_id": "b047df0399",
+    "class_filter": []
+  }
+]

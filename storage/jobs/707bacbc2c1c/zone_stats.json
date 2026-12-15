@@ -1,0 +1,300 @@
+{
+  "zone_count": 2,
+  "zones": [
+    {
+      "zone_id": "724dc2fc30",
+      "name": "Walkway Zone",
+      "type": "area",
+      "shape": "polygon",
+      "color": "#22c55e",
+      "points": [
+        [
+          560.0,
+          200.0
+        ],
+        [
+          680.0,
+          200.0
+        ],
+        [
+          680.0,
+          280.0
+        ],
+        [
+          560.0,
+          280.0
+        ]
+      ],
+      "class_filter": [],
+      "entry_count": 1,
+      "exit_count": 1,
+      "unique_objects_visited": 1,
+      "visited_track_ids": [
+        1
+      ],
+      "current_occupancy": 0,
+      "peak_occupancy": 1,
+      "avg_dwell_time_sec": 1.83,
+      "max_dwell_time_sec": 1.83,
+      "dwell_times": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "enter_frame": 32,
+          "exit_frame": 54,
+          "enter_time_sec": 2.667,
+          "exit_time_sec": 4.5,
+          "dwell_time_sec": 1.83,
+          "still_inside": false
+        }
+      ],
+      "by_class": {
+        "person": {
+          "entries": 1,
+          "exits": 1,
+          "unique_visited": 1,
+          "avg_dwell_sec": 1.83
+        }
+      },
+      "occupancy_over_time": {
+        "timestamps_sec": [
+          0.0,
+          0.17,
+          0.33,
+          0.5,
+          0.67,
+          0.83,
+          1.0,
+          1.17,
+          1.33,
+          1.5,
+          1.67,
+          1.83,
+          2.0,
+          2.17,
+          2.33,
+          2.5,
+          2.67,
+          2.83,
+          3.0,
+          3.17,
+          3.33,
+          3.5,
+          3.67,
+          3.83,
+          4.0,
+          4.17,
+          4.33,
+          4.5,
+          4.67,
+          4.83,
+          5.0,
+          5.17,
+          5.33,
+          5.5,
+          5.67,
+          5.83,
+          6.0,
+          6.17,
+          6.33,
+          6.5
+        ],
+        "frame_indices": [
+          0,
+          2,
+          4,
+          6,
+          8,
+          10,
+          12,
+          14,
+          16,
+          18,
+          20,
+          22,
+          24,
+          26,
+          28,
+          30,
+          32,
+          34,
+          36,
+          38,
+          40,
+          42,
+          44,
+          46,
+          48,
+          50,
+          52,
+          54,
+          56,
+          58,
+          60,
+          62,
+          64,
+          66,
+          68,
+          70,
+          72,
+          74,
+          76,
+          78
+        ],
+        "counts": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "events": [
+        {
+          "zone_id": "724dc2fc30",
+          "zone_name": "Walkway Zone",
+          "zone_color": "#22c55e",
+          "track_id": 1,
+          "class_name": "person",
+          "event": "entered",
+          "frame_index": 32,
+          "timestamp_sec": 2.667
+        },
+        {
+          "zone_id": "724dc2fc30",
+          "zone_name": "Walkway Zone",
+          "zone_color": "#22c55e",
+          "track_id": 1,
+          "class_name": "person",
+          "event": "exited",
+          "frame_index": 54,
+          "timestamp_sec": 4.5
+        }
+      ]
+    },
+    {
+      "zone_id": "b047df0399",
+      "name": "Crossing Gate",
+      "type": "line",
+      "shape": "line",
+      "color": "#38bdf8",
+      "points": [
+        [
+          620.0,
+          0.0
+        ],
+        [
+          620.0,
+          432.0
+        ]
+      ],
+      "class_filter": [],
+      "entry_count": 1,
+      "exit_count": 0,
+      "net": 1,
+      "unique_objects_visited": 1,
+      "visited_track_ids": [
+        1
+      ],
+      "current_occupancy": null,
+      "peak_occupancy": null,
+      "avg_dwell_time_sec": null,
+      "max_dwell_time_sec": null,
+      "dwell_times": [],
+      "by_class": {
+        "person": {
+          "in": 1,
+          "out": 0,
+          "entries": 1,
+          "exits": 0
+        }
+      },
+      "occupancy_over_time": {
+        "timestamps_sec": [],
+        "frame_indices": [],
+        "counts": []
+      },
+      "events": [
+        {
+          "zone_id": "b047df0399",
+          "zone_name": "Crossing Gate",
+          "zone_color": "#38bdf8",
+          "track_id": 1,
+          "class_name": "person",
+          "event": "IN",
+          "direction": "IN",
+          "frame_index": 42,
+          "timestamp_sec": 3.5
+        }
+      ]
+    }
+  ],
+  "all_events": [
+    {
+      "zone_id": "724dc2fc30",
+      "zone_name": "Walkway Zone",
+      "zone_color": "#22c55e",
+      "track_id": 1,
+      "class_name": "person",
+      "event": "entered",
+      "frame_index": 32,
+      "timestamp_sec": 2.667
+    },
+    {
+      "zone_id": "b047df0399",
+      "zone_name": "Crossing Gate",
+      "zone_color": "#38bdf8",
+      "track_id": 1,
+      "class_name": "person",
+      "event": "IN",
+      "direction": "IN",
+      "frame_index": 42,
+      "timestamp_sec": 3.5
+    },
+    {
+      "zone_id": "724dc2fc30",
+      "zone_name": "Walkway Zone",
+      "zone_color": "#22c55e",
+      "track_id": 1,
+      "class_name": "person",
+      "event": "exited",
+      "frame_index": 54,
+      "timestamp_sec": 4.5
+    }
+  ]
+}

@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Object Detection &amp; Movement Tracking System</title>
+  <link rel="stylesheet" href="/static/styles.css?v=20261214b" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#home" class="brand" id="navHomeBrand">
+        <span class="brand-badge">CV</span>
+        <span class="brand-text">VisionTrack</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <button class="nav-btn active" data-view="home">Home</button>
+        <button class="nav-btn" data-view="upload">Upload</button>
+        <button class="nav-btn" data-view="results" id="navResultsBtn" disabled>Results</button>
+        <button class="nav-btn" data-view="history">History</button>
+      </nav>
+      <div class="topbar-actions">
+        <span class="db-pill" id="dbStatusPill" title="PostgreSQL Connection Status">
+          <span class="dot"></span>
+          <span id="dbStatusText">Checking DB...</span>
+        </span>
+        <button class="theme-toggle" id="themeToggleBtn" type="button" aria-label="Toggle dark or light theme">
+          <span id="themeIcon">☀️</span>
+          <span id="themeLabel">Light</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Global MongoDB / System Banner -->
+    <div class="alert alert-warning hidden" id="dbAlertBanner" role="alert">
+      <strong>Database Notice:</strong> <span id="dbAlertText"></span>
+    </div>
+
+    <!-- Global Error Banner -->
+    <div class="alert alert-error hidden" id="globalErrorBanner" role="alert">
+      <div>
+        <strong>Error:</strong> <span id="globalErrorText"></span>
+      </div>
+      <button class="alert-close" id="closeErrorBtn" type="button" aria-label="Dismiss error">&times;</button>
+    </div>
+
+    <!-- HOME VIEW -->
+    <section id="view-home" class="view active">
+      <div class="hero card">
+        <div class="hero-content">
+          <span class="pill">YOLOv8n + BoT-SORT Engine</span>
+          <h1>Multi-Object Detection &amp; Movement Tracking System</h1>
+          <p class="hero-desc">
+            Detect, persistently track, and analyze humans, vehicles, and animals across video streams
+            with trajectory trails, 8-compass movement direction vectors, and browser-ready H.264 output.
+          </p>
+          <div class="hero-actions">
+            <button class="btn btn-primary btn-lg" id="heroUploadBtn" type="button">
+              Upload Video
+            </button>
+            <button class="btn btn-secondary btn-lg" id="heroHistoryBtn" type="button">
+              View History
+            </button>
+          </div>
+          <p class="hero-limits">
+            Supported formats: <strong>MP4, AVI, MOV</strong> &bull; Max size: <strong>100 MB</strong> &bull; Max duration: <strong>2 minutes</strong>
+          </p>
+        </div>
+      </div>
+
+      <div class="feature-grid">
+        <article class="card feature-card">
+          <h3>Multi-Class Detection</h3>
+          <p>Detects persons, bicycles, cars, motorcycles, buses, trucks, and 6 animal classes with per-frame confidence scores.</p>
+        </article>
+        <article class="card feature-card">
+          <h3>Persistent BoT-SORT IDs</h3>
+          <p>Maintains unique object identities across frames and short occlusions, preventing duplicate counting.</p>
+        </article>
+        <article class="card feature-card">
+          <h3>Trails &amp; Compass Direction</h3>
+          <p>Renders 30-point color-coded trajectories, direction arrows, and 8-compass or Stationary movement labels.</p>
+        </article>
+        <article class="card feature-card">
+          <h3>CPU-Friendly &amp; Persistent</h3>
+          <p>Automatically caps frame width at 960 px, supports frame skipping, encodes H.264 MP4s, and logs job summaries to PostgreSQL.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- UPLOAD & PROCESSING VIEW -->
+    <section id="view-upload" class="view hidden">
+      <div class="section-header">
+        <h2>Upload &amp; Analyze Video</h2>
+        <p>Select or drag and drop an MP4, AVI, or MOV file (up to 100 MB / 2 minutes).</p>
+      </div>
+
+      <div class="card upload-card">
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Drop video file here or click to browse">
+          <input type="file" id="fileInput" accept=".mp4,.avi,.mov,video/mp4,video/x-msvideo,video/quicktime" hidden />
+          <div class="dropzone-icon">🎬</div>
+          <p class="dropzone-title">Drag &amp; drop your video here</p>
+          <p class="dropzone-sub">or <span class="link-accent">browse from your computer</span></p>
+          <p class="dropzone-hint">MP4, AVI, MOV &bull; Max 100 MB &bull; Max 2 min</p>
+        </div>
+
+        <!-- Upload validation spinner -->
+        <div class="spinner-row hidden" id="uploadSpinner">
+          <div class="spinner"></div>
+          <span>Uploading and validating video metadata...</span>
+          <button class="btn btn-danger btn-sm" id="cancelUploadBtn" type="button">Cancel Upload</button>
+        </div>
+
+        <!-- File metadata preview -->
+        <div class="metadata-panel hidden" id="metadataPanel">
+          <h3>Video Ready for Analysis</h3>
+          <div class="meta-grid">
+            <div class="meta-item">
+              <span class="meta-label">Filename</span>
+              <span class="meta-value" id="metaFilename">-</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">File Size</span>
+              <span class="meta-value" id="metaSize">-</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Duration</span>
+              <span class="meta-value" id="metaDuration">-</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Resolution</span>
+              <span class="meta-value" id="metaResolution">-</span>
+            </div>
+          </div>
+
+          <div class="options-row">
+            <label class="field-group">
+              <span>Frame Skip (CPU Speed)</span>
+              <select id="frameSkipSelect">
+                <option value="1">1 (Every frame — slowest)</option>
+                <option value="2" selected>2 (Every 2nd frame — Recommended Fast CPU)</option>
+                <option value="3">3 (Every 3rd frame — ~3x faster)</option>
+              </select>
+            </label>
+            <label class="field-group">
+              <span>Detection Speed / Detail</span>
+              <select id="imgszSelect">
+                <option value="480" selected>Fast CPU (480px — ~3x faster)</option>
+                <option value="640">High Detail (640px — slower CPU)</option>
+              </select>
+            </label>
+            <label class="field-group">
+              <span>Confidence Threshold</span>
+              <select id="confSelect">
+                <option value="0.20">0.20 (More detections)</option>
+                <option value="0.25" selected>0.25 (Balanced default)</option>
+                <option value="0.35">0.35 (Stricter)</option>
+                <option value="0.50">0.50 (High confidence)</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="action-row">
+            <button class="btn btn-primary btn-lg" id="startAnalysisBtn" type="button">
+              Start Analysis
+            </button>
+            <button class="btn btn-secondary" id="resetUploadBtn" type="button">
+              Choose Another File
+            </button>
+          </div>
+        </div>
+
+        <!-- Background processing progress -->
+        <div class="progress-panel hidden" id="progressPanel">
+          <div class="progress-header">
+            <div class="spinner-inline">
+              <div class="spinner"></div>
+              <strong id="progressStatusTitle">Processing Video...</strong>
+            </div>
+            <span class="progress-pct" id="progressPctText">0%</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+            <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
+          </div>
+          <div class="progress-footer">
+            <p class="progress-msg" id="progressMsg">Initializing...</p>
+            <button class="btn btn-danger btn-sm" id="cancelProcessingBtn" type="button">Cancel Processing</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULTS VIEW -->
+    <section id="view-results" class="view hidden">
+      <div class="section-header results-header">
+        <div>
+          <h2>Analysis Results &amp; Analytics Dashboard</h2>
+          <p id="resultsSubtitle">Processed video and unique object analytics</p>
+        </div>
+        <div class="results-actions">
+          <a class="btn btn-primary" id="downloadVideoBtn" href="#" download>
+            Download Annotated MP4
+          </a>
+          <a class="btn btn-secondary" id="downloadPdfBtn" href="#" download>
+            Download PDF Report
+          </a>
+          <a class="btn btn-secondary" id="downloadCsvBtn" href="#" download>
+            Download CSV
+          </a>
+          <a class="btn btn-secondary" id="downloadJsonBtn" href="#" download>
+            Download JSON
+          </a>
+          <button class="btn btn-secondary" id="resultsNewUploadBtn" type="button">
+            Analyze Another Video
+          </button>
+        </div>
+      </div>
+
+      <div class="alert alert-info hidden" id="noDetectionsBanner">
+        <strong>Notice:</strong> <span id="noDetectionsText"></span>
+      </div>
+
+      <div class="stats-grid">
+        <div class="card stat-card stat-total">
+          <span class="stat-label">Unique Objects</span>
+          <span class="stat-number" id="statTotalObjects">0</span>
+        </div>
+        <div class="card stat-card">
+          <span class="stat-label">Humans</span>
+          <span class="stat-number" id="statHumans">0</span>
+        </div>
+        <div class="card stat-card">
+          <span class="stat-label">Cars</span>
+          <span class="stat-number" id="statCars">0</span>
+        </div>
+        <div class="card stat-card">
+          <span class="stat-label">Motorcycles</span>
+          <span class="stat-number" id="statMotorcycles">0</span>
+        </div>
+        <div class="card stat-card">
+          <span class="stat-label">Buses</span>
+          <span class="stat-number" id="statBuses">0</span>
+        </div>
+        <div class="card stat-card">
+          <span class="stat-label">Trucks</span>
+          <span class="stat-number" id="statTrucks">0</span>
+        </div>
+        <div class="card stat-card">
+          <span class="stat-label">Vehicles (Total)</span>
+          <span class="stat-number" id="statVehicles">0</span>
+        </div>
+        <div class="card stat-card">
+          <span class="stat-label">Animals</span>
+          <span class="stat-number" id="statAnimals">0</span>
+        </div>
+      </div>
+
+      <div class="results-layout">
+        <div class="card video-card">
+          <div class="card-header-row">
+            <h3>Annotated Video Playback (H.264)</h3>
+            <span class="muted-note" style="margin:0;">Shortcuts: &larr;/&rarr; = &plusmn;1s, ,/. = &plusmn;1 frame</span>
+          </div>
+          <div class="video-wrapper" id="videoWrapper">
+            <video id="resultVideoPlayer" controls playsinline preload="metadata"></video>
+            <canvas id="videoOverlayCanvas" class="video-overlay-canvas"></canvas>
+          </div>
+          <div class="timeline-bar-wrap mt-sm">
+            <div class="timeline-track" id="eventTimelineTrack" title="Click markers or bar to seek">
+              <div class="timeline-playhead" id="eventTimelinePlayhead"></div>
+              <div class="timeline-tooltip hidden" id="eventTimelineTooltip"></div>
+            </div>
+            <small class="muted-note">Event timeline: click any colored marker (entries/exits/crossings) or click anywhere along the bar to seek.</small>
+          </div>
+
+          <!-- Trajectory Prediction Controls -->
+          <div class="prediction-panel mt-sm">
+            <div class="card-header-row">
+              <h4>Object Trajectory Prediction (Estimate)</h4>
+              <label class="toggle-inline">
+                <input type="checkbox" id="predictionToggle" checked />
+                <span>Show Prediction Overlay</span>
+              </label>
+            </div>
+            <div class="prediction-controls">
+              <label class="field-group">
+                <span>Track ID</span>
+                <select id="predictionTrackSelect" class="inline-select"></select>
+              </label>
+              <label class="field-group">
+                <span>Horizon: <strong id="predictionHorizonVal">2.0s</strong></span>
+                <input type="range" id="predictionHorizonSlider" min="0.5" max="5.0" step="0.5" value="2.0" />
+              </label>
+              <button class="btn btn-secondary btn-sm" id="refreshPredictionBtn" type="button">Predict at Current Time</button>
+            </div>
+            <p class="muted-note mt-sm" id="predictionStatusText">Select a track ID to compute a short-term Kalman estimate in pixels.</p>
+            <p class="alert alert-info hidden" id="predictionZoneAlert"></p>
+          </div>
+        </div>
+
+        <div class="card breakdown-card">
+          <h3>Per-Class Unique Counts &amp; IDs</h3>
+          <div id="classBreakdownList" class="class-list"></div>
+
+          <h3 class="mt-lg">Unique Track IDs</h3>
+          <p class="id-list-box" id="trackIdListBox">-</p>
+
+          <h3 class="mt-lg">Processing Details</h3>
+          <dl class="detail-list" id="videoDetailsList"></dl>
+        </div>
+      </div>
+
+      <!-- Charts Row -->
+      <div class="charts-grid mt-lg">
+        <div class="card chart-card">
+          <h3>Objects by Class</h3>
+          <div class="chart-box"><canvas id="classBarChart"></canvas></div>
+        </div>
+        <div class="card chart-card">
+          <h3>Dominant Movement Directions</h3>
+          <div class="chart-box"><canvas id="directionChart"></canvas></div>
+        </div>
+        <div class="card chart-card chart-wide">
+          <h3>Objects Over Time</h3>
+          <div class="chart-box"><canvas id="timelineChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Movement Inspector & Heatmap -->
+      <div class="analytics-two-col mt-lg">
+        <div class="card">
+          <div class="card-header-row">
+            <h3>Track ID Movement Inspector</h3>
+            <div class="results-actions">
+              <select id="trackSelect" class="inline-select" aria-label="Select Track ID">
+                <option value="">Select Track ID...</option>
+              </select>
+              <button class="btn btn-secondary btn-sm" id="jumpFirstAppearanceBtn" type="button">Jump to first appearance</button>
+            </div>
+          </div>
+          <p class="muted-note">Inspect an individual object's full trajectory path on the frame snapshot (click any point on the path to seek; displacement in pixels).</p>
+          <div class="canvas-frame-wrap">
+            <canvas id="trackSnapshotCanvas" class="clickable-canvas"></canvas>
+          </div>
+          <div class="track-stats-grid mt-sm" id="selectedTrackStats">
+            <div class="meta-item"><span class="meta-label">Class</span><span class="meta-value" id="trkClass">-</span></div>
+            <div class="meta-item"><span class="meta-label">Frames</span><span class="meta-value" id="trkFrames">-</span></div>
+            <div class="meta-item"><span class="meta-label">Net Displacement</span><span class="meta-value" id="trkDisp">-</span></div>
+            <div class="meta-item"><span class="meta-label">Path Length</span><span class="meta-value" id="trkPath">-</span></div>
+            <div class="meta-item"><span class="meta-label">Direction</span><span class="meta-value" id="trkDir">-</span></div>
+            <div class="meta-item"><span class="meta-label">Avg Confidence</span><span class="meta-value" id="trkConf">-</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <h3>Movement Density Heatmap</h3>
+            <a class="btn btn-secondary btn-sm" id="downloadHeatmapBtn" href="#" download>
+              Save Heatmap Image
+            </a>
+          </div>
+          <p class="muted-note">Gaussian-blurred centroid accumulation across all frames overlaid on the scene.</p>
+          <div class="heatmap-wrap">
+            <img id="heatmapImage" alt="Movement density heatmap overlay" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Entry / Exit Line Crossing -->
+      <div class="card mt-lg">
+        <div class="card-header-row">
+          <div>
+            <h3>Entry / Exit Virtual Line Counter</h3>
+            <p class="muted-note" id="lineInstruction">Click two points on the frame below to draw a counting line and compute IN / OUT crossings.</p>
+          </div>
+          <div class="results-actions">
+            <button class="btn btn-secondary btn-sm" id="redrawLineBtn" type="button">Redraw Line</button>
+            <button class="btn btn-secondary btn-sm" id="clearLineBtn" type="button">Clear</button>
+          </div>
+        </div>
+
+        <div class="entry-exit-layout">
+          <div class="canvas-frame-wrap">
+            <canvas id="entryExitCanvas" class="clickable-canvas"></canvas>
+          </div>
+
+          <div class="entry-exit-stats">
+            <div class="io-kpi-row">
+              <div class="meta-item io-in">
+                <span class="meta-label">IN Count</span>
+                <span class="stat-number" id="ioInCount">0</span>
+              </div>
+              <div class="meta-item io-out">
+                <span class="meta-label">OUT Count</span>
+                <span class="stat-number" id="ioOutCount">0</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Net Flow</span>
+                <span class="stat-number" id="ioNetCount">0</span>
+              </div>
+            </div>
+
+            <h4 class="mt-sm">IN / OUT by Class</h4>
+            <div class="table-responsive">
+              <table class="history-table">
+                <thead>
+                  <tr>
+                    <th>Class</th>
+                    <th>IN</th>
+                    <th>OUT</th>
+                    <th>Net</th>
+                  </tr>
+                </thead>
+                <tbody id="ioClassTableBody">
+                  <tr><td colspan="4" class="empty-cell">Draw a line on the frame to compute crossings.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="table-responsive mt-sm" style="max-height: 180px; overflow-y: auto;">
+              <table class="history-table">
+                <thead>
+                  <tr><th>Frame / Time</th><th>Track</th><th>Class</th><th>Dir</th></tr>
+                </thead>
+                <tbody id="lineEventsTableBody">
+                  <tr><td colspan="4" class="empty-cell">No crossing events yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Advanced Interactive Zone Editor -->
+      <div class="card mt-lg">
+        <div class="card-header-row">
+          <div>
+            <h3>Advanced Interactive Zone Editor</h3>
+            <p class="muted-note" id="zoneToolHint">Click to place polygon vertices; double-click or click 'Finish Polygon' to complete.</p>
+          </div>
+          <div class="results-actions">
+            <button class="btn btn-secondary btn-sm" id="zoneUndoBtn" type="button" disabled>Undo</button>
+            <button class="btn btn-secondary btn-sm" id="zoneRedoBtn" type="button" disabled>Redo</button>
+            <button class="btn btn-secondary btn-sm" id="zoneExportBtn" type="button">Export JSON</button>
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+              Import JSON
+              <input type="file" id="zoneImportInput" accept=".json,application/json" hidden />
+            </label>
+            <button class="btn btn-secondary btn-sm" id="zoneClearAllBtn" type="button">Clear All</button>
+          </div>
+        </div>
+
+        <div class="zone-toolbar">
+          <button class="btn btn-secondary btn-sm zone-tool-btn active" data-tool="polygon" type="button">Polygon</button>
+          <button class="btn btn-secondary btn-sm zone-tool-btn" data-tool="rectangle" type="button">Rectangle</button>
+          <button class="btn btn-secondary btn-sm zone-tool-btn" data-tool="line" type="button">Line (IN/OUT)</button>
+          <button class="btn btn-secondary btn-sm zone-tool-btn" data-tool="select" type="button">Select / Edit Vertices</button>
+          <button class="btn btn-primary btn-sm" id="zoneFinishPolyBtn" type="button">Finish Polygon</button>
+          <button class="btn btn-primary btn-sm" id="zoneComputeBtn" type="button">Compute Zone Stats</button>
+        </div>
+
+        <div class="zone-editor-layout mt-sm">
+          <div class="canvas-frame-wrap">
+            <canvas id="zoneEditorCanvas" class="clickable-canvas"></canvas>
+          </div>
+
+          <div class="zone-sidebar">
+            <div class="zone-props-box">
+              <label class="field-group">
+                <span>Zone Name</span>
+                <input type="text" id="zoneNameInput" class="search-input" placeholder="e.g. Entrance Zone" />
+              </label>
+              <label class="field-group">
+                <span>Color</span>
+                <input type="color" id="zoneColorInput" value="#22c55e" />
+              </label>
+              <div class="field-group">
+                <span>Optional Class Filter (empty = all)</span>
+                <div class="class-filter-grid" id="zoneClassFilterGroup">
+                  <label><input type="checkbox" value="person" /> person</label>
+                  <label><input type="checkbox" value="car" /> car</label>
+                  <label><input type="checkbox" value="bicycle" /> bicycle</label>
+                  <label><input type="checkbox" value="motorcycle" /> motorcycle</label>
+                  <label><input type="checkbox" value="bus" /> bus</label>
+                  <label><input type="checkbox" value="truck" /> truck</label>
+                </div>
+              </div>
+              <div class="results-actions mt-sm">
+                <button class="btn btn-secondary btn-sm" id="zoneUpdatePropsBtn" type="button" disabled>Update Selected</button>
+                <button class="btn btn-secondary btn-sm" id="zoneDuplicateBtn" type="button" disabled>Duplicate</button>
+                <button class="btn btn-secondary btn-sm" id="zoneDeleteBtn" type="button" disabled>Delete</button>
+              </div>
+            </div>
+
+            <h4 class="mt-sm">Saved Zones</h4>
+            <div id="zoneSavedList" class="zone-saved-list"></div>
+          </div>
+        </div>
+
+        <div class="stats-grid mt-sm" id="zoneStatsCards"></div>
+
+        <div class="analytics-two-col mt-sm">
+          <div>
+            <h4>Zone Statistics &amp; Dwell Time</h4>
+            <div class="table-responsive">
+              <table class="history-table">
+                <thead>
+                  <tr>
+                    <th>Zone</th>
+                    <th>Type</th>
+                    <th>Entries</th>
+                    <th>Exits</th>
+                    <th>Unique</th>
+                    <th>Peak Occ.</th>
+                    <th>Dwell (Avg / Max)</th>
+                  </tr>
+                </thead>
+                <tbody id="zoneStatsTableBody">
+                  <tr><td colspan="7" class="empty-cell">No zones computed yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h4>Zone Occupancy Over Time</h4>
+            <div class="chart-box"><canvas id="zoneOccupancyChart"></canvas></div>
+          </div>
+        </div>
+
+        <div class="mt-sm">
+          <h4>Zone Events (Click any row to seek video)</h4>
+          <div class="table-responsive" style="max-height: 220px; overflow-y: auto;">
+            <table class="history-table">
+              <thead>
+                <tr>
+                  <th>Time / Frame</th>
+                  <th>Track ID</th>
+                  <th>Class</th>
+                  <th>Zone</th>
+                  <th>Event</th>
+                </tr>
+              </thead>
+              <tbody id="zoneEventsTableBody">
+                <tr><td colspan="5" class="empty-cell">No zone crossings or entries recorded.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vehicles & Number Plates (ANPR) Table -->
+      <div class="card mt-lg" id="vehiclesPlatesCard">
+        <div class="card-header-row">
+          <div>
+            <h3>Vehicles &amp; Plates</h3>
+            <p class="muted-note">Detected number plates per tracked vehicle (multi-frame voting; low-confidence reads marked uncertain).</p>
+          </div>
+          <input type="search" id="plateSearchInput" class="search-input" placeholder="Search by plate number, ID, or vehicle type..." aria-label="Search vehicles and plates" />
+        </div>
+        <div class="table-responsive">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Vehicle ID</th>
+                <th>Type</th>
+                <th>View</th>
+                <th>Plate Text</th>
+                <th>Confidence</th>
+                <th>Plate Crop</th>
+                <th>First / Last Seen</th>
+                <th>Time on Screen</th>
+              </tr>
+            </thead>
+            <tbody id="vehiclesPlatesTableBody">
+              <tr><td colspan="8" class="empty-cell">No tracked vehicles loaded.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Searchable Tracking Table -->
+      <div class="card mt-lg">
+        <div class="card-header-row">
+          <div>
+            <h3>Object Tracking Table</h3>
+            <p class="muted-note">Searchable per-object movement summary (displacement &amp; path length in pixels).</p>
+          </div>
+          <input type="search" id="trackingSearchInput" class="search-input" placeholder="Search ID, class, plate, or direction..." aria-label="Search tracking table" />
+        </div>
+        <div class="table-responsive">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Track ID</th>
+                <th>Class</th>
+                <th>Category</th>
+                <th>Plate</th>
+                <th>Frames</th>
+                <th>Net Disp. (pixels)</th>
+                <th>Path Length (pixels)</th>
+                <th>Direction</th>
+                <th>Confidence</th>
+                <th>Inspect</th>
+              </tr>
+            </thead>
+            <tbody id="trackingTableBody">
+              <tr><td colspan="10" class="empty-cell">No tracking records loaded.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- HISTORY VIEW -->
+    <section id="view-history" class="view hidden">
+      <div class="section-header results-header">
+        <div>
+          <h2>Analysis History</h2>
+          <p>Recent video jobs stored in PostgreSQL (metadata, status, and summaries)</p>
+        </div>
+        <button class="btn btn-secondary" id="refreshHistoryBtn" type="button">Refresh</button>
+      </div>
+
+      <div class="card">
+        <div class="spinner-row hidden" id="historySpinner">
+          <div class="spinner"></div>
+          <span>Loading history...</span>
+        </div>
+        <div class="table-responsive">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Filename</th>
+                <th>Status</th>
+                <th>Duration / Size</th>
+                <th>Unique Objects</th>
+                <th>Created</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody">
+              <tr>
+                <td colspan="6" class="empty-cell">No jobs recorded yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/vendor/chart.umd.min.js"></script>
+  <script src="/static/js/seek.js?v=20261214b"></script>
+  <script src="/static/js/zone_editor.js?v=20261214b"></script>
+  <script src="/static/app.js?v=20261214b"></script>
+</body>
+</html>

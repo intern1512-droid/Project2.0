@@ -1,0 +1,29 @@
+{
+  "job_id": "fa9cb65b4cc9",
+  "filename": "next2.mp4",
+  "file_size_bytes": 2800,
+  "duration_seconds": 0.6,
+  "fps": 10.0,
+  "frame_count": 6,
+  "width": 320,
+  "height": 240,
+  "original_width": 320,
+  "original_height": 240,
+  "status": "cancelled",
+  "progress": 1.0,
+  "progress_message": "Cancelled by user.",
+  "error": null,
+  "frame_skip": 1,
+  "conf": 0.25,
+  "video_info": null,
+  "summary": null,
+  "file_paths": {
+    "input_video": "D:\\Project\\storage\\uploads\\fa9cb65b4cc9_next2.mp4",
+    "annotated_video": null,
+    "tracking_json": null
+  },
+  "created_at": "2026-12-08T13:49:00.328138+00:00",
+  "updated_at": "2026-12-08T13:49:00.363663+00:00",
+  "started_at": "2026-12-08T13:49:00.339061+00:00",
+  "completed_at": "2026-12-08T13:49:00.363631+00:00"
+}

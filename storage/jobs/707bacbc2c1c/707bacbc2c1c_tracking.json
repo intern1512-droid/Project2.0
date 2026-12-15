@@ -1,0 +1,961 @@
+{
+  "video_info": {
+    "filename": "707bacbc2c1c_sample_real_e2e.mp4",
+    "fps": 12.0,
+    "output_fps": 6.0,
+    "width": 768,
+    "height": 432,
+    "original_width": 768,
+    "original_height": 432,
+    "duration_seconds": 6.667,
+    "frame_count": 80,
+    "processed_frames": 40,
+    "frame_skip": 2,
+    "processing_time_seconds": 14.331,
+    "processing_fps": 2.79
+  },
+  "summary": {
+    "total_unique_objects": 1,
+    "category_counts": {
+      "humans": 1,
+      "vehicles": 0,
+      "animals": 0
+    },
+    "class_counts": {
+      "person": 1,
+      "bicycle": 0,
+      "car": 0,
+      "motorcycle": 0,
+      "bus": 0,
+      "truck": 0,
+      "bird": 0,
+      "cat": 0,
+      "dog": 0,
+      "horse": 0,
+      "sheep": 0,
+      "cow": 0
+    },
+    "detected_classes": {
+      "person": 1
+    },
+    "track_ids_by_class": {
+      "person": [
+        1
+      ]
+    },
+    "has_detections": true,
+    "message": "Tracking completed successfully."
+  },
+  "objects": [
+    {
+      "track_id": 1,
+      "class_name": "person",
+      "category": "humans",
+      "first_frame": 8,
+      "last_frame": 72,
+      "frame_count": 33,
+      "avg_confidence": 0.818,
+      "displacement_px": 331.89,
+      "path_length_px": 357.2,
+      "displacement_unit": "pixels",
+      "dominant_direction": "NE",
+      "trajectory": [
+        [
+          544,
+          404
+        ],
+        [
+          548,
+          396
+        ],
+        [
+          550,
+          388
+        ],
+        [
+          550,
+          380
+        ],
+        [
+          552,
+          373
+        ],
+        [
+          556,
+          352
+        ],
+        [
+          558,
+          340
+        ],
+        [
+          562,
+          328
+        ],
+        [
+          568,
+          312
+        ],
+        [
+          570,
+          304
+        ],
+        [
+          574,
+          292
+        ],
+        [
+          580,
+          278
+        ],
+        [
+          585,
+          271
+        ],
+        [
+          592,
+          260
+        ],
+        [
+          604,
+          252
+        ],
+        [
+          612,
+          246
+        ],
+        [
+          620,
+          240
+        ],
+        [
+          630,
+          228
+        ],
+        [
+          635,
+          223
+        ],
+        [
+          645,
+          214
+        ],
+        [
+          658,
+          209
+        ],
+        [
+          667,
+          206
+        ],
+        [
+          676,
+          200
+        ],
+        [
+          686,
+          191
+        ],
+        [
+          691,
+          188
+        ],
+        [
+          700,
+          181
+        ],
+        [
+          713,
+          177
+        ],
+        [
+          722,
+          175
+        ],
+        [
+          734,
+          162
+        ],
+        [
+          740,
+          154
+        ],
+        [
+          740,
+          151
+        ],
+        [
+          747,
+          148
+        ],
+        [
+          754,
+          147
+        ]
+      ]
+    }
+  ],
+  "frames": [
+    {
+      "frame_index": 0,
+      "timestamp_sec": 0.0,
+      "objects": []
+    },
+    {
+      "frame_index": 2,
+      "timestamp_sec": 0.167,
+      "objects": []
+    },
+    {
+      "frame_index": 4,
+      "timestamp_sec": 0.333,
+      "objects": []
+    },
+    {
+      "frame_index": 6,
+      "timestamp_sec": 0.5,
+      "objects": []
+    },
+    {
+      "frame_index": 8,
+      "timestamp_sec": 0.667,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.7641,
+          "bbox": [
+            517,
+            376,
+            572,
+            432
+          ],
+          "centroid": [
+            544,
+            404
+          ],
+          "direction": "Stationary"
+        }
+      ]
+    },
+    {
+      "frame_index": 10,
+      "timestamp_sec": 0.833,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8378,
+          "bbox": [
+            521,
+            361,
+            574,
+            432
+          ],
+          "centroid": [
+            548,
+            396
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 12,
+      "timestamp_sec": 1.0,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8602,
+          "bbox": [
+            523,
+            344,
+            577,
+            432
+          ],
+          "centroid": [
+            550,
+            388
+          ],
+          "direction": "N"
+        }
+      ]
+    },
+    {
+      "frame_index": 14,
+      "timestamp_sec": 1.167,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8747,
+          "bbox": [
+            522,
+            329,
+            579,
+            432
+          ],
+          "centroid": [
+            550,
+            380
+          ],
+          "direction": "N"
+        }
+      ]
+    },
+    {
+      "frame_index": 16,
+      "timestamp_sec": 1.333,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8843,
+          "bbox": [
+            523,
+            314,
+            580,
+            432
+          ],
+          "centroid": [
+            552,
+            373
+          ],
+          "direction": "N"
+        }
+      ]
+    },
+    {
+      "frame_index": 18,
+      "timestamp_sec": 1.5,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8635,
+          "bbox": [
+            530,
+            298,
+            581,
+            407
+          ],
+          "centroid": [
+            556,
+            352
+          ],
+          "direction": "N"
+        }
+      ]
+    },
+    {
+      "frame_index": 20,
+      "timestamp_sec": 1.667,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.861,
+          "bbox": [
+            534,
+            286,
+            583,
+            395
+          ],
+          "centroid": [
+            558,
+            340
+          ],
+          "direction": "N"
+        }
+      ]
+    },
+    {
+      "frame_index": 22,
+      "timestamp_sec": 1.833,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8417,
+          "bbox": [
+            538,
+            274,
+            587,
+            382
+          ],
+          "centroid": [
+            562,
+            328
+          ],
+          "direction": "N"
+        }
+      ]
+    },
+    {
+      "frame_index": 24,
+      "timestamp_sec": 2.0,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8341,
+          "bbox": [
+            544,
+            261,
+            592,
+            364
+          ],
+          "centroid": [
+            568,
+            312
+          ],
+          "direction": "N"
+        }
+      ]
+    },
+    {
+      "frame_index": 26,
+      "timestamp_sec": 2.167,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8687,
+          "bbox": [
+            544,
+            251,
+            595,
+            357
+          ],
+          "centroid": [
+            570,
+            304
+          ],
+          "direction": "N"
+        }
+      ]
+    },
+    {
+      "frame_index": 28,
+      "timestamp_sec": 2.333,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.861,
+          "bbox": [
+            550,
+            240,
+            599,
+            345
+          ],
+          "centroid": [
+            574,
+            292
+          ],
+          "direction": "N"
+        }
+      ]
+    },
+    {
+      "frame_index": 30,
+      "timestamp_sec": 2.5,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8518,
+          "bbox": [
+            557,
+            230,
+            604,
+            326
+          ],
+          "centroid": [
+            580,
+            278
+          ],
+          "direction": "N"
+        }
+      ]
+    },
+    {
+      "frame_index": 32,
+      "timestamp_sec": 2.667,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8463,
+          "bbox": [
+            559,
+            222,
+            611,
+            320
+          ],
+          "centroid": [
+            585,
+            271
+          ],
+          "direction": "N"
+        }
+      ]
+    },
+    {
+      "frame_index": 34,
+      "timestamp_sec": 2.833,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8587,
+          "bbox": [
+            565,
+            214,
+            619,
+            307
+          ],
+          "centroid": [
+            592,
+            260
+          ],
+          "direction": "N"
+        }
+      ]
+    },
+    {
+      "frame_index": 36,
+      "timestamp_sec": 3.0,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8318,
+          "bbox": [
+            580,
+            205,
+            628,
+            298
+          ],
+          "centroid": [
+            604,
+            252
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 38,
+      "timestamp_sec": 3.167,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8748,
+          "bbox": [
+            586,
+            198,
+            638,
+            295
+          ],
+          "centroid": [
+            612,
+            246
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 40,
+      "timestamp_sec": 3.333,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8433,
+          "bbox": [
+            597,
+            191,
+            644,
+            288
+          ],
+          "centroid": [
+            620,
+            240
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 42,
+      "timestamp_sec": 3.5,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.82,
+          "bbox": [
+            606,
+            183,
+            653,
+            274
+          ],
+          "centroid": [
+            630,
+            228
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 44,
+      "timestamp_sec": 3.667,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.862,
+          "bbox": [
+            609,
+            177,
+            661,
+            269
+          ],
+          "centroid": [
+            635,
+            223
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 46,
+      "timestamp_sec": 3.833,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8196,
+          "bbox": [
+            619,
+            171,
+            671,
+            258
+          ],
+          "centroid": [
+            645,
+            214
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 48,
+      "timestamp_sec": 4.0,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8452,
+          "bbox": [
+            635,
+            164,
+            682,
+            254
+          ],
+          "centroid": [
+            658,
+            209
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 50,
+      "timestamp_sec": 4.167,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8687,
+          "bbox": [
+            641,
+            160,
+            693,
+            252
+          ],
+          "centroid": [
+            667,
+            206
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 52,
+      "timestamp_sec": 4.333,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8356,
+          "bbox": [
+            654,
+            155,
+            699,
+            245
+          ],
+          "centroid": [
+            676,
+            200
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 54,
+      "timestamp_sec": 4.5,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8084,
+          "bbox": [
+            663,
+            148,
+            708,
+            234
+          ],
+          "centroid": [
+            686,
+            191
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 56,
+      "timestamp_sec": 4.667,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.7663,
+          "bbox": [
+            666,
+            144,
+            716,
+            231
+          ],
+          "centroid": [
+            691,
+            188
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 58,
+      "timestamp_sec": 4.833,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8007,
+          "bbox": [
+            675,
+            139,
+            726,
+            223
+          ],
+          "centroid": [
+            700,
+            181
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 60,
+      "timestamp_sec": 5.0,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.8366,
+          "bbox": [
+            690,
+            134,
+            736,
+            220
+          ],
+          "centroid": [
+            713,
+            177
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 62,
+      "timestamp_sec": 5.167,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.675,
+          "bbox": [
+            696,
+            131,
+            748,
+            219
+          ],
+          "centroid": [
+            722,
+            175
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 64,
+      "timestamp_sec": 5.333,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.799,
+          "bbox": [
+            706,
+            112,
+            763,
+            212
+          ],
+          "centroid": [
+            734,
+            162
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 66,
+      "timestamp_sec": 5.5,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.6818,
+          "bbox": [
+            711,
+            105,
+            768,
+            204
+          ],
+          "centroid": [
+            740,
+            154
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 68,
+      "timestamp_sec": 5.667,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.7982,
+          "bbox": [
+            712,
+            101,
+            768,
+            201
+          ],
+          "centroid": [
+            740,
+            151
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 70,
+      "timestamp_sec": 5.833,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.728,
+          "bbox": [
+            726,
+            101,
+            768,
+            195
+          ],
+          "centroid": [
+            747,
+            148
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 72,
+      "timestamp_sec": 6.0,
+      "objects": [
+        {
+          "track_id": 1,
+          "class_name": "person",
+          "confidence": 0.5913,
+          "bbox": [
+            740,
+            103,
+            768,
+            191
+          ],
+          "centroid": [
+            754,
+            147
+          ],
+          "direction": "NE"
+        }
+      ]
+    },
+    {
+      "frame_index": 74,
+      "timestamp_sec": 6.167,
+      "objects": []
+    },
+    {
+      "frame_index": 76,
+      "timestamp_sec": 6.333,
+      "objects": []
+    },
+    {
+      "frame_index": 78,
+      "timestamp_sec": 6.5,
+      "objects": []
+    }
+  ]
+}

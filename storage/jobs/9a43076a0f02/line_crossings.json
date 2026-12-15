@@ -1,0 +1,61 @@
+{
+  "line": {
+    "x1": 142.4,
+    "y1": 237.6,
+    "x2": 388.8,
+    "y2": 201.9
+  },
+  "total_in": 5,
+  "total_out": 2,
+  "net": 3,
+  "by_class": {
+    "person": {
+      "in": 5,
+      "out": 2
+    }
+  },
+  "events": [
+    {
+      "track_id": 30,
+      "class_name": "person",
+      "direction": "IN",
+      "frame_index": 50
+    },
+    {
+      "track_id": 1,
+      "class_name": "person",
+      "direction": "IN",
+      "frame_index": 136
+    },
+    {
+      "track_id": 117,
+      "class_name": "person",
+      "direction": "IN",
+      "frame_index": 213
+    },
+    {
+      "track_id": 30,
+      "class_name": "person",
+      "direction": "OUT",
+      "frame_index": 214
+    },
+    {
+      "track_id": 165,
+      "class_name": "person",
+      "direction": "OUT",
+      "frame_index": 214
+    },
+    {
+      "track_id": 165,
+      "class_name": "person",
+      "direction": "IN",
+      "frame_index": 220
+    },
+    {
+      "track_id": 186,
+      "class_name": "person",
+      "direction": "IN",
+      "frame_index": 241
+    }
+  ]
+}

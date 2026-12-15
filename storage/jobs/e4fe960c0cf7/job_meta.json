@@ -1,0 +1,132 @@
+{
+  "job_id": "e4fe960c0cf7",
+  "filename": "WhatsApp_Video_2026-12-08_at_8.52.33_PM__1_.mp4",
+  "file_size_bytes": 3269475,
+  "duration_seconds": 23.891,
+  "fps": 29.97,
+  "frame_count": 716,
+  "width": 960,
+  "height": 540,
+  "original_width": 1280,
+  "original_height": 720,
+  "status": "completed",
+  "progress": 100.0,
+  "progress_message": "Analysis complete.",
+  "error": null,
+  "frame_skip": 2,
+  "conf": 0.25,
+  "video_info": {
+    "filename": "e4fe960c0cf7_WhatsApp_Video_2026-12-08_at_8.52.33_PM__1_.mp4",
+    "fps": 29.97,
+    "output_fps": 14.985,
+    "width": 960,
+    "height": 540,
+    "original_width": 1280,
+    "original_height": 720,
+    "duration_seconds": 23.891,
+    "frame_count": 716,
+    "processed_frames": 358,
+    "frame_skip": 2,
+    "processing_time_seconds": 56.695,
+    "processing_fps": 6.31
+  },
+  "summary": {
+    "total_unique_objects": 50,
+    "category_counts": {
+      "humans": 3,
+      "vehicles": 47,
+      "animals": 0
+    },
+    "class_counts": {
+      "person": 3,
+      "bicycle": 0,
+      "car": 43,
+      "motorcycle": 0,
+      "bus": 1,
+      "truck": 3,
+      "bird": 0,
+      "cat": 0,
+      "dog": 0,
+      "horse": 0,
+      "sheep": 0,
+      "cow": 0
+    },
+    "detected_classes": {
+      "bus": 1,
+      "car": 43,
+      "person": 3,
+      "truck": 3
+    },
+    "track_ids_by_class": {
+      "bus": [
+        192
+      ],
+      "car": [
+        1,
+        2,
+        14,
+        19,
+        21,
+        24,
+        29,
+        36,
+        43,
+        44,
+        47,
+        53,
+        70,
+        73,
+        74,
+        78,
+        86,
+        89,
+        90,
+        91,
+        92,
+        93,
+        98,
+        105,
+        106,
+        110,
+        126,
+        127,
+        138,
+        141,
+        147,
+        151,
+        152,
+        156,
+        163,
+        172,
+        190,
+        196,
+        204,
+        207,
+        214,
+        217,
+        218
+      ],
+      "person": [
+        8,
+        13,
+        113
+      ],
+      "truck": [
+        3,
+        71,
+        102
+      ]
+    },
+    "has_detections": true,
+    "message": "Tracking completed successfully."
+  },
+  "file_paths": {
+    "input_video": "D:\\Project\\storage\\uploads\\e4fe960c0cf7_WhatsApp_Video_2026-12-08_at_8.52.33_PM__1_.mp4",
+    "annotated_video": "D:\\Project\\storage\\jobs\\e4fe960c0cf7\\e4fe960c0cf7_annotated.mp4",
+    "tracking_json": "D:\\Project\\storage\\jobs\\e4fe960c0cf7\\e4fe960c0cf7_tracking.json"
+  },
+  "created_at": "2026-12-08T22:29:12.871229+05:30",
+  "updated_at": "2026-12-08T17:00:30.198295+00:00",
+  "started_at": "2026-12-08T22:29:28.009492+05:30",
+  "completed_at": "2026-12-08T17:00:30.198270+00:00"
+}

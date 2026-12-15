@@ -1,0 +1,30 @@
+[
+  {
+    "name": "Zone 1",
+    "type": "area",
+    "color": "#22c55e",
+    "shape": "rectangle",
+    "points": [
+      [
+        39.5,
+        73.0
+      ],
+      [
+        459.0,
+        73.0
+      ],
+      [
+        459.0,
+        311.6
+      ],
+      [
+        39.5,
+        311.6
+      ]
+    ],
+    "zone_id": "cf83035627",
+    "class_filter": [
+      "person"
+    ]
+  }
+]
