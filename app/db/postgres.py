@@ -22,6 +22,7 @@ from app.config import (
     JOB_OUTPUT_DIR,
     PG_CONNECT_TIMEOUT_SEC,
     PG_JOBS_TABLE,
+    PG_PLATE_DETECTIONS_TABLE,
     PG_PLATE_READINGS_TABLE,
     PG_TRACKED_OBJECTS_TABLE,
     PG_ZONES_TABLE,
@@ -59,10 +60,12 @@ def _row_to_job_doc(row: Dict[str, Any]) -> Dict[str, Any]:
         "progress": row.get("progress", 0.0),
         "progress_message": row.get("progress_message"),
         "error": row.get("error"),
+        "automatic_enhancement": row.get("automatic_enhancement", True),
         "frame_skip": row.get("frame_skip"),
         "conf": row.get("conf"),
         "video_info": row.get("video_info"),
         "summary": row.get("summary"),
+        "quality_report": row.get("quality_report"),
         "file_paths": row.get("file_paths") or {},
         "created_at": _ts_to_iso(row.get("created_at")),
         "updated_at": _ts_to_iso(row.get("updated_at")),
@@ -83,8 +86,15 @@ class JobRepository:
         plate_readings_table: str = PG_PLATE_READINGS_TABLE,
         connect_timeout: int = PG_CONNECT_TIMEOUT_SEC,
         conn_factory: Optional[Callable[[], Any]] = None,
+        plate_detections_table: str = PG_PLATE_DETECTIONS_TABLE,
     ) -> None:
-        for tname in (table_name, zones_table, tracked_objects_table, plate_readings_table):
+        for tname in (
+            table_name,
+            zones_table,
+            tracked_objects_table,
+            plate_readings_table,
+            plate_detections_table,
+        ):
             if not tname.isidentifier():
                 raise ValueError(f"Invalid PostgreSQL table name: {tname}")
 
@@ -93,6 +103,7 @@ class JobRepository:
         self.zones_table = zones_table
         self.tracked_objects_table = tracked_objects_table
         self.plate_readings_table = plate_readings_table
+        self.plate_detections_table = plate_detections_table
         self.connect_timeout = connect_timeout
         self._conn_factory = conn_factory
         self._lock = threading.Lock()
@@ -128,6 +139,8 @@ class JobRepository:
             progress DOUBLE PRECISION NOT NULL DEFAULT 0.0,
             progress_message TEXT,
             error TEXT,
+            automatic_enhancement BOOLEAN NOT NULL DEFAULT TRUE,
+            quality_report JSONB,
             frame_skip INTEGER,
             conf DOUBLE PRECISION,
             video_info JSONB,
@@ -140,6 +153,15 @@ class JobRepository:
         );
         CREATE INDEX IF NOT EXISTS idx_{self.table_name}_created_at
             ON {self.table_name} (created_at DESC);
+        ALTER TABLE {self.table_name}
+            ADD COLUMN IF NOT EXISTS quality_report JSONB;
+        ALTER TABLE {self.table_name}
+            ADD COLUMN IF NOT EXISTS automatic_enhancement BOOLEAN NOT NULL DEFAULT TRUE;
+        CREATE TABLE IF NOT EXISTS video_quality_reports (
+            job_id TEXT PRIMARY KEY REFERENCES {self.table_name}(job_id) ON DELETE CASCADE,
+            report JSONB NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS {self.zones_table} (
             zone_id TEXT NOT NULL,
             job_id TEXT NOT NULL,
@@ -199,6 +221,26 @@ class JobRepository:
             ADD COLUMN IF NOT EXISTS rear_plate JSONB;
         CREATE INDEX IF NOT EXISTS idx_{self.tracked_objects_table}_job_id
             ON {self.tracked_objects_table} (job_id, track_id ASC);
+        CREATE TABLE IF NOT EXISTS {self.plate_detections_table} (
+            id SERIAL PRIMARY KEY,
+            job_id TEXT NOT NULL,
+            plate_id INTEGER NOT NULL,
+            vehicle_track_id INTEGER NOT NULL,
+            vehicle_class TEXT NOT NULL,
+            frame INTEGER NOT NULL,
+            timestamp_sec DOUBLE PRECISION NOT NULL,
+            confidence DOUBLE PRECISION NOT NULL,
+            bbox JSONB NOT NULL,
+            crop_path TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL,
+            UNIQUE (job_id, plate_id, frame),
+            FOREIGN KEY (job_id, vehicle_track_id)
+                REFERENCES {self.tracked_objects_table} (job_id, track_id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_{self.plate_detections_table}_job_frame
+            ON {self.plate_detections_table} (job_id, frame ASC);
+        CREATE INDEX IF NOT EXISTS idx_{self.plate_detections_table}_plate_frame
+            ON {self.plate_detections_table} (job_id, plate_id, frame ASC);
         CREATE TABLE IF NOT EXISTS {self.plate_readings_table} (
             id SERIAL PRIMARY KEY,
             tracked_object_id INTEGER NOT NULL REFERENCES {self.tracked_objects_table}(id) ON DELETE CASCADE,
@@ -212,6 +254,10 @@ class JobRepository:
             clarity_score DOUBLE PRECISION,
             sharpness DOUBLE PRECISION,
             crop_path TEXT,
+            variant TEXT NOT NULL DEFAULT 'original',
+            normalized BOOLEAN NOT NULL DEFAULT FALSE,
+            original_crop_path TEXT,
+            enhanced_crop_path TEXT,
             created_at TIMESTAMPTZ NOT NULL
         );
         ALTER TABLE {self.plate_readings_table}
@@ -222,10 +268,45 @@ class JobRepository:
             ADD COLUMN IF NOT EXISTS clarity_score DOUBLE PRECISION;
         ALTER TABLE {self.plate_readings_table}
             ADD COLUMN IF NOT EXISTS sharpness DOUBLE PRECISION;
+        ALTER TABLE {self.plate_readings_table}
+            ADD COLUMN IF NOT EXISTS variant TEXT NOT NULL DEFAULT 'original';
+        ALTER TABLE {self.plate_readings_table}
+            ADD COLUMN IF NOT EXISTS normalized BOOLEAN NOT NULL DEFAULT FALSE;
+        ALTER TABLE {self.plate_readings_table}
+            ADD COLUMN IF NOT EXISTS original_crop_path TEXT;
+        ALTER TABLE {self.plate_readings_table}
+            ADD COLUMN IF NOT EXISTS enhanced_crop_path TEXT;
         CREATE INDEX IF NOT EXISTS idx_{self.plate_readings_table}_tracked_obj
             ON {self.plate_readings_table} (tracked_object_id, frame ASC);
         CREATE INDEX IF NOT EXISTS idx_{self.plate_readings_table}_job_id
             ON {self.plate_readings_table} (job_id, frame ASC);
+        CREATE TABLE IF NOT EXISTS plate_crops (
+            id SERIAL PRIMARY KEY,
+            job_id TEXT NOT NULL REFERENCES {self.table_name}(job_id) ON DELETE CASCADE,
+            track_id INTEGER NOT NULL,
+            frame INTEGER NOT NULL,
+            original_path TEXT NOT NULL,
+            enhanced_paths JSONB NOT NULL DEFAULT '[]'::jsonb,
+            quality_metrics JSONB NOT NULL DEFAULT '{{}}'::jsonb,
+            detector_confidence DOUBLE PRECISION NOT NULL,
+            crop_hash TEXT NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL,
+            UNIQUE (job_id, track_id, frame)
+        );
+        CREATE TABLE IF NOT EXISTS vehicle_plates (
+            job_id TEXT NOT NULL REFERENCES {self.table_name}(job_id) ON DELETE CASCADE,
+            track_id INTEGER NOT NULL,
+            ai_text TEXT,
+            final_text TEXT,
+            status TEXT NOT NULL,
+            confidence DOUBLE PRECISION,
+            candidates JSONB NOT NULL DEFAULT '[]'::jsonb,
+            reviewed_by_user BOOLEAN NOT NULL DEFAULT FALSE,
+            manual_text TEXT,
+            review_history JSONB NOT NULL DEFAULT '[]'::jsonb,
+            updated_at TIMESTAMPTZ NOT NULL,
+            PRIMARY KEY (job_id, track_id)
+        );
         """
         with conn.cursor() as cur:
             cur.execute(ddl)
@@ -280,13 +361,13 @@ class JobRepository:
         INSERT INTO {self.table_name} (
             job_id, filename, file_size_bytes, duration_seconds, fps, frame_count,
             width, height, original_width, original_height, status, progress,
-            progress_message, error, frame_skip, conf, video_info, summary,
+            progress_message, error, automatic_enhancement, quality_report, frame_skip, conf, video_info, summary,
             file_paths, created_at, updated_at, started_at, completed_at
         ) VALUES (
             %(job_id)s, %(filename)s, %(file_size_bytes)s, %(duration_seconds)s,
             %(fps)s, %(frame_count)s, %(width)s, %(height)s,
             %(original_width)s, %(original_height)s, %(status)s, %(progress)s,
-            %(progress_message)s, %(error)s, %(frame_skip)s, %(conf)s,
+            %(progress_message)s, %(error)s, %(automatic_enhancement)s, %(quality_report)s, %(frame_skip)s, %(conf)s,
             %(video_info)s, %(summary)s, %(file_paths)s,
             %(created_at)s, %(updated_at)s, %(started_at)s, %(completed_at)s
         )
@@ -304,6 +385,8 @@ class JobRepository:
             progress = EXCLUDED.progress,
             progress_message = EXCLUDED.progress_message,
             error = EXCLUDED.error,
+            automatic_enhancement = EXCLUDED.automatic_enhancement,
+            quality_report = EXCLUDED.quality_report,
             frame_skip = EXCLUDED.frame_skip,
             conf = EXCLUDED.conf,
             video_info = EXCLUDED.video_info,
@@ -331,6 +414,10 @@ class JobRepository:
             "progress": float(doc.get("progress") or 0.0),
             "progress_message": doc.get("progress_message"),
             "error": doc.get("error"),
+            "automatic_enhancement": bool(doc.get("automatic_enhancement", True)),
+            "quality_report": (
+                Jsonb(doc["quality_report"]) if doc.get("quality_report") is not None else None
+            ),
             "frame_skip": doc.get("frame_skip"),
             "conf": doc.get("conf"),
             "video_info": Jsonb(doc["video_info"]) if doc.get("video_info") is not None else None,
@@ -341,6 +428,26 @@ class JobRepository:
             "started_at": doc.get("started_at"),
             "completed_at": doc.get("completed_at"),
         }
+
+    @staticmethod
+    def _upsert_quality_report(cur, doc: Dict[str, Any]) -> None:
+        report = doc.get("quality_report")
+        if report is None:
+            return
+        cur.execute(
+            """
+            INSERT INTO video_quality_reports (job_id, report, created_at)
+            VALUES (%(job_id)s, %(report)s, %(created_at)s)
+            ON CONFLICT (job_id) DO UPDATE SET
+                report = EXCLUDED.report,
+                created_at = EXCLUDED.created_at;
+            """,
+            {
+                "job_id": doc["job_id"],
+                "report": Jsonb(report),
+                "created_at": utc_now_iso(),
+            },
+        )
 
     def create_job(self, job_doc: Dict[str, Any]) -> Tuple[Dict[str, Any], Optional[str]]:
         """Insert a new job metadata row. Returns (saved_doc, db_error_if_any)."""
@@ -357,6 +464,7 @@ class JobRepository:
                 self._ensure_schema(conn)
                 with conn.cursor() as cur:
                     cur.execute(self._upsert_sql(), self._to_params(doc))
+                    self._upsert_quality_report(cur, doc)
                 conn.commit()
             self._last_db_error = None
             return doc, None
@@ -390,6 +498,7 @@ class JobRepository:
                 self._ensure_schema(conn)
                 with conn.cursor() as cur:
                     cur.execute(self._upsert_sql(), self._to_params(current))
+                    self._upsert_quality_report(cur, current)
                 conn.commit()
             self._last_db_error = None
             return dict(current), None
@@ -469,6 +578,10 @@ class JobRepository:
                 with conn.cursor() as cur:
                     cur.execute(
                         f"DELETE FROM {self.plate_readings_table} WHERE job_id = %s;",
+                        (job_id,),
+                    )
+                    cur.execute(
+                        f"DELETE FROM {self.plate_detections_table} WHERE job_id = %s;",
                         (job_id,),
                     )
                     cur.execute(
@@ -619,40 +732,59 @@ class JobRepository:
         return JOB_OUTPUT_DIR / job_id / "anpr_records.json"
 
     def _save_local_anpr(
-        self, job_id: str, objects: List[Dict[str, Any]], plate_readings: List[Dict[str, Any]]
+        self,
+        job_id: str,
+        objects: List[Dict[str, Any]],
+        plate_readings: List[Dict[str, Any]],
+        plate_detections: List[Dict[str, Any]],
+        plate_crops: List[Dict[str, Any]],
     ) -> None:
         apath = self._anpr_file_path(job_id)
         apath.parent.mkdir(parents=True, exist_ok=True)
         apath.write_text(
-            json.dumps({"objects": objects, "plate_readings": plate_readings}, indent=2),
+            json.dumps(
+                {
+                    "objects": objects,
+                    "plate_readings": plate_readings,
+                    "plate_detections": plate_detections,
+                    "plate_crops": plate_crops,
+                },
+                indent=2,
+            ),
             encoding="utf-8",
         )
 
     def _load_local_anpr(self, job_id: str) -> Dict[str, Any]:
         apath = self._anpr_file_path(job_id)
         if not apath.exists():
-            return {"objects": [], "plate_readings": []}
+            return {"objects": [], "plate_readings": [], "plate_detections": [], "plate_crops": []}
         try:
             data = json.loads(apath.read_text(encoding="utf-8"))
             if isinstance(data, dict):
                 return {
                     "objects": data.get("objects") or [],
                     "plate_readings": data.get("plate_readings") or [],
+                    "plate_detections": data.get("plate_detections") or [],
+                    "plate_crops": data.get("plate_crops") or [],
                 }
         except Exception:
             pass
-        return {"objects": [], "plate_readings": []}
+        return {"objects": [], "plate_readings": [], "plate_detections": [], "plate_crops": []}
 
     def save_tracking_anpr_data(
         self,
         job_id: str,
         objects: List[Dict[str, Any]],
         plate_readings: List[Dict[str, Any]],
+        plate_detections: Optional[List[Dict[str, Any]]] = None,
+        plate_crops: Optional[List[Dict[str, Any]]] = None,
     ) -> Tuple[bool, Optional[str]]:
-        """Persist tracked_objects (with plate info) and plate_readings to PostgreSQL + disk."""
+        """Persist tracked objects, legacy OCR readings, and detector-only plate observations."""
         now = utc_now_iso()
-        self._save_local_anpr(job_id, objects, plate_readings)
-        if not objects and not plate_readings:
+        detections = plate_detections or []
+        crops = plate_crops or []
+        self._save_local_anpr(job_id, objects, plate_readings, detections, crops)
+        if not objects and not plate_readings and not detections and not crops:
             return True, None
 
         try:
@@ -664,6 +796,12 @@ class JobRepository:
                         f"DELETE FROM {self.plate_readings_table} WHERE job_id = %s;",
                         (job_id,),
                     )
+                    cur.execute(
+                        f"DELETE FROM {self.plate_detections_table} WHERE job_id = %s;",
+                        (job_id,),
+                    )
+                    cur.execute("DELETE FROM plate_crops WHERE job_id = %s;", (job_id,))
+                    cur.execute("DELETE FROM vehicle_plates WHERE job_id = %s;", (job_id,))
                     cur.execute(
                         f"DELETE FROM {self.tracked_objects_table} WHERE job_id = %s;",
                         (job_id,),
@@ -729,8 +867,9 @@ class JobRepository:
                             INSERT INTO {self.plate_readings_table} (
                                 tracked_object_id, job_id, frame, timestamp_sec, plate_view,
                                 raw_text, cleaned_text, confidence, clarity_score, sharpness,
-                                crop_path, created_at
-                            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
+                                crop_path, variant, normalized, original_crop_path,
+                                enhanced_crop_path, created_at
+                            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s);
                             """,
                             (
                                 tracked_obj_id,
@@ -744,6 +883,96 @@ class JobRepository:
                                 rec.get("clarity_score"),
                                 rec.get("sharpness"),
                                 rec.get("crop_path"),
+                                rec.get("variant") or "original",
+                                bool(rec.get("normalized", False)),
+                                rec.get("original_crop_path"),
+                                rec.get("enhanced_crop_path"),
+                                now,
+                            ),
+                        )
+                    for crop in crops:
+                        cur.execute(
+                            """
+                            INSERT INTO plate_crops (
+                                job_id, track_id, frame, original_path, enhanced_paths,
+                                quality_metrics, detector_confidence, crop_hash, created_at
+                            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                            ON CONFLICT (job_id, track_id, frame) DO UPDATE SET
+                                original_path = EXCLUDED.original_path,
+                                enhanced_paths = EXCLUDED.enhanced_paths,
+                                quality_metrics = EXCLUDED.quality_metrics,
+                                detector_confidence = EXCLUDED.detector_confidence,
+                                crop_hash = EXCLUDED.crop_hash;
+                            """,
+                            (
+                                job_id,
+                                int(crop["track_id"]),
+                                int(crop["frame"]),
+                                crop["original_path"],
+                                Jsonb(crop.get("enhanced_paths") or {}),
+                                Jsonb(crop.get("quality_metrics") or {}),
+                                float(crop.get("detector_confidence") or 0.0),
+                                crop.get("crop_hash") or "",
+                                now,
+                            ),
+                        )
+                    for obj in objects:
+                        if obj.get("class_name") not in {"car", "motorcycle", "truck", "bus"}:
+                            continue
+                        ai_text = obj.get("plate_text")
+                        cur.execute(
+                            """
+                            INSERT INTO vehicle_plates (
+                                job_id, track_id, ai_text, final_text, status, confidence,
+                                candidates, updated_at
+                            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                            ON CONFLICT (job_id, track_id) DO UPDATE SET
+                                ai_text = EXCLUDED.ai_text,
+                                final_text = COALESCE(vehicle_plates.manual_text, EXCLUDED.final_text),
+                                status = CASE WHEN vehicle_plates.reviewed_by_user
+                                    THEN vehicle_plates.status ELSE EXCLUDED.status END,
+                                confidence = EXCLUDED.confidence,
+                                candidates = EXCLUDED.candidates,
+                                updated_at = EXCLUDED.updated_at;
+                            """,
+                            (
+                                job_id,
+                                int(obj["track_id"]),
+                                ai_text,
+                                ai_text,
+                                obj.get("plate_status") or (
+                                    "Needs review" if ai_text else "Unable to recognize"
+                                ),
+                                obj.get("plate_confidence"),
+                                Jsonb(obj.get("plate_candidates") or []),
+                                now,
+                            ),
+                        )
+                    for detection in detections:
+                        cur.execute(
+                            f"""
+                            INSERT INTO {self.plate_detections_table} (
+                                job_id, plate_id, vehicle_track_id, vehicle_class, frame,
+                                timestamp_sec, confidence, bbox, crop_path, created_at
+                            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                            ON CONFLICT (job_id, plate_id, frame) DO UPDATE SET
+                                vehicle_track_id = EXCLUDED.vehicle_track_id,
+                                vehicle_class = EXCLUDED.vehicle_class,
+                                timestamp_sec = EXCLUDED.timestamp_sec,
+                                confidence = EXCLUDED.confidence,
+                                bbox = EXCLUDED.bbox,
+                                crop_path = EXCLUDED.crop_path;
+                            """,
+                            (
+                                job_id,
+                                int(detection["plate_id"]),
+                                int(detection["vehicle_track_id"]),
+                                detection["vehicle_class"],
+                                int(detection["frame"]),
+                                float(detection["timestamp_sec"]),
+                                float(detection["confidence"]),
+                                Jsonb(detection["bbox"]),
+                                detection["crop_path"],
                                 now,
                             ),
                         )
@@ -771,6 +1000,50 @@ class JobRepository:
             return self._load_local_anpr(job_id)["objects"], err
 
         return self._load_local_anpr(job_id)["objects"], None
+
+    def list_plate_detections(
+        self, job_id: str, plate_id: Optional[int] = None
+    ) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+        """List plate detector observations, optionally for one stable plate ID."""
+        try:
+            with self._connect() as conn:
+                self._ensure_schema(conn)
+                with conn.cursor() as cur:
+                    if plate_id is None:
+                        cur.execute(
+                            f"""
+                            SELECT * FROM {self.plate_detections_table}
+                            WHERE job_id = %s
+                            ORDER BY frame ASC, plate_id ASC;
+                            """,
+                            (job_id,),
+                        )
+                    else:
+                        cur.execute(
+                            f"""
+                            SELECT * FROM {self.plate_detections_table}
+                            WHERE job_id = %s AND plate_id = %s
+                            ORDER BY frame ASC;
+                            """,
+                            (job_id, int(plate_id)),
+                        )
+                    rows = cur.fetchall()
+            if rows:
+                return [dict(row) for row in rows], None
+        except (psycopg.Error, OSError) as exc:
+            err = (
+                "PostgreSQL plate detection read failed "
+                f"({exc.__class__.__name__}); loaded local data."
+            )
+            local = self._load_local_anpr(job_id)["plate_detections"]
+            if plate_id is not None:
+                local = [row for row in local if int(row.get("plate_id", -1)) == int(plate_id)]
+            return local, err
+
+        local = self._load_local_anpr(job_id)["plate_detections"]
+        if plate_id is not None:
+            local = [row for row in local if int(row.get("plate_id", -1)) == int(plate_id)]
+        return local, None
 
     def list_plate_readings(
         self, job_id: str, track_id: Optional[int] = None
@@ -816,3 +1089,131 @@ class JobRepository:
         if track_id is not None:
             local = [r for r in local if int(r.get("track_id", -1)) == int(track_id)]
         return local, None
+
+    def list_plate_crops(
+        self, job_id: str, track_id: Optional[int] = None
+    ) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+        try:
+            with self._connect() as conn:
+                self._ensure_schema(conn)
+                with conn.cursor() as cur:
+                    query = "SELECT * FROM plate_crops WHERE job_id = %s"
+                    params: Tuple[Any, ...] = (job_id,)
+                    if track_id is not None:
+                        query += " AND track_id = %s"
+                        params = (job_id, int(track_id))
+                    query += " ORDER BY frame ASC"
+                    cur.execute(query, params)
+                    rows = cur.fetchall()
+            if rows:
+                return [dict(row) for row in rows], None
+        except (psycopg.Error, OSError) as exc:
+            local = self._load_local_anpr(job_id)["plate_crops"]
+            if track_id is not None:
+                local = [r for r in local if int(r.get("track_id", -1)) == int(track_id)]
+            return local, f"PostgreSQL plate crop read failed ({exc.__class__.__name__}); loaded local data."
+        local = self._load_local_anpr(job_id)["plate_crops"]
+        if track_id is not None:
+            local = [r for r in local if int(r.get("track_id", -1)) == int(track_id)]
+        return local, None
+
+    def _reviews_file_path(self, job_id: str) -> Path:
+        return JOB_OUTPUT_DIR / job_id / "plate_reviews.json"
+
+    def list_plate_reviews(self, job_id: str) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+        try:
+            with self._connect() as conn:
+                self._ensure_schema(conn)
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT * FROM vehicle_plates WHERE job_id = %s ORDER BY track_id ASC;",
+                        (job_id,),
+                    )
+                    rows = cur.fetchall()
+            if rows:
+                return [dict(row) for row in rows], None
+        except (psycopg.Error, OSError) as exc:
+            err = f"PostgreSQL plate review read failed ({exc.__class__.__name__}); loaded local data."
+        else:
+            err = None
+        path = self._reviews_file_path(job_id)
+        if not path.exists():
+            return [], err
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            return (data if isinstance(data, list) else []), err
+        except (OSError, json.JSONDecodeError):
+            return [], err
+
+    def save_plate_review(
+        self,
+        job_id: str,
+        track_id: int,
+        ai_text: Optional[str],
+        manual_text: str,
+    ) -> Tuple[Dict[str, Any], Optional[str]]:
+        now = utc_now_iso()
+        reviews, _ = self.list_plate_reviews(job_id)
+        current = next((r for r in reviews if int(r.get("track_id", -1)) == int(track_id)), {})
+        history = list(current.get("review_history") or [])
+        history.append(
+            {
+                "reviewed_at": now,
+                "ai_text": current.get("ai_text") or ai_text,
+                "manual_text": manual_text,
+            }
+        )
+        doc = {
+            "job_id": job_id,
+            "track_id": int(track_id),
+            "ai_text": current.get("ai_text") or ai_text,
+            "final_text": manual_text,
+            "manual_text": manual_text,
+            "status": "Reviewed",
+            "confidence": current.get("confidence"),
+            "candidates": current.get("candidates") or [],
+            "reviewed_by_user": True,
+            "review_history": history,
+            "updated_at": now,
+        }
+        path = self._reviews_file_path(job_id)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        merged = [r for r in reviews if int(r.get("track_id", -1)) != int(track_id)]
+        merged.append(doc)
+        path.write_text(json.dumps(merged, indent=2), encoding="utf-8")
+        try:
+            with self._connect() as conn:
+                self._ensure_schema(conn)
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO vehicle_plates (
+                            job_id, track_id, ai_text, final_text, status, confidence,
+                            candidates, reviewed_by_user, manual_text, review_history, updated_at
+                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, TRUE, %s, %s, %s)
+                        ON CONFLICT (job_id, track_id) DO UPDATE SET
+                            ai_text = COALESCE(vehicle_plates.ai_text, EXCLUDED.ai_text),
+                            final_text = EXCLUDED.final_text,
+                            status = 'Reviewed',
+                            reviewed_by_user = TRUE,
+                            manual_text = EXCLUDED.manual_text,
+                            review_history = EXCLUDED.review_history,
+                            updated_at = EXCLUDED.updated_at;
+                        """,
+                        (
+                            job_id,
+                            int(track_id),
+                            doc["ai_text"],
+                            manual_text,
+                            "Reviewed",
+                            doc["confidence"],
+                            Jsonb(doc["candidates"]),
+                            manual_text,
+                            Jsonb(history),
+                            now,
+                        ),
+                    )
+                conn.commit()
+            return doc, None
+        except (psycopg.Error, OSError) as exc:
+            return doc, f"PostgreSQL plate review save failed ({exc.__class__.__name__}); saved locally."

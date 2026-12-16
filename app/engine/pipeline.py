@@ -5,6 +5,7 @@ from __future__ import annotations
 import ctypes
 import gc
 import json
+import logging
 import sys
 import threading
 import time
@@ -16,8 +17,6 @@ import cv2
 import numpy as np
 
 from app.config import (
-    ANPR_OCR_ENGINE,
-    ANPR_VEHICLE_CLASSES,
     CATEGORIES,
     CLASS_TO_CATEGORY,
     DEFAULT_CONFIDENCE,
@@ -27,8 +26,10 @@ from app.config import (
     STATIONARY_DISPLACEMENT_THRESHOLD_PX,
     TARGET_CLASSES,
     TRAIL_MAX_LENGTH,
+    PIXELS_PER_METER,
+    PLATE_AUTO_ENHANCE_DEFAULT,
 )
-from app.engine.anpr import AnprProcessor
+from app.engine.anpr import AnprProcessor, PlateDetectionTracker
 from app.engine.tracker_utils import (
     compute_displacement_and_vector,
     compute_path_length,
@@ -44,6 +45,8 @@ from app.engine.video_io import (
     validate_video_file,
 )
 
+logger = logging.getLogger(__name__)
+
 ProgressCallback = Callable[[float, str], None]
 
 
@@ -53,6 +56,29 @@ class VideoProcessingError(Exception):
 
 class JobCancelledError(Exception):
     """Raised when processing is cancelled by the user."""
+
+
+def _estimate_speed_kmh(
+    points: List[List[int]],
+    fps: float,
+    frame_skip: int,
+    pixels_per_meter: float = PIXELS_PER_METER,
+) -> float:
+    """Estimate speed from the most recent track segment."""
+    if len(points) < 2 or fps <= 0:
+        return 0.0
+    meters_per_pixel = 1.0 / max(0.1, float(pixels_per_meter))
+    px_per_second = 0.0
+    used_samples = 0
+    for previous, current in zip(points[-11:-1], points[-10:]):
+        px_distance = float(np.hypot(current[0] - previous[0], current[1] - previous[1]))
+        if px_distance >= 0.5:
+            px_per_second += px_distance * (fps / float(frame_skip))
+            used_samples += 1
+    if used_samples:
+        px_per_second /= float(used_samples)
+    meters_per_second = px_per_second * meters_per_pixel
+    return round(max(0.0, meters_per_second * 3.6), 1)
 
 
 def _notify(callback: Optional[ProgressCallback], percent: float, message: str) -> None:
@@ -73,6 +99,7 @@ def _draw_object_overlay(
     dir_unit: Tuple[float, float],
     plate_text: Optional[str] = None,
     plate_uncertain: bool = False,
+    speed_kmh: float = 0.0,
 ) -> None:
     """Draw bounding box, Class #ID label, optional plate badge, trail, and direction arrow/text onto frame."""
     color = get_id_color(track_id)
@@ -141,6 +168,51 @@ def _draw_object_overlay(
             cv2.LINE_AA,
         )
 
+    if class_name in ("car", "motorcycle", "bus", "truck"):
+        panel_lines = [
+            f"Type: {class_name.capitalize()}",
+            f"Number Plate: {plate_text or 'Detecting'}",
+            f"Speed: {speed_kmh:.0f} km/h",
+        ]
+        panel_font = cv2.FONT_HERSHEY_SIMPLEX
+        panel_scale = 0.48
+        panel_thickness = 1
+        line_height = 18
+        max_width = max(
+            cv2.getTextSize(line, panel_font, panel_scale, panel_thickness)[0][0]
+            for line in panel_lines
+        )
+        panel_x1 = min(x1, max(0, frame.shape[1] - max_width - 12))
+        panel_y1 = min(y2 + 4, max(0, frame.shape[0] - (len(panel_lines) * line_height + 8)))
+        panel_x2 = min(frame.shape[1] - 1, panel_x1 + max_width + 10)
+        panel_y2 = min(frame.shape[0] - 1, panel_y1 + len(panel_lines) * line_height + 7)
+        cv2.rectangle(
+            frame,
+            (panel_x1, panel_y1),
+            (panel_x2, panel_y2),
+            (0, 86, 204),
+            -1,
+        )
+        cv2.rectangle(
+            frame,
+            (panel_x1, panel_y1),
+            (panel_x2, panel_y2),
+            (15, 23, 42),
+            1,
+        )
+        for index, line in enumerate(panel_lines):
+            text_y = panel_y1 + 16 + index * line_height
+            cv2.putText(
+                frame,
+                line,
+                (panel_x1 + 5, text_y),
+                panel_font,
+                panel_scale,
+                (255, 255, 255),
+                panel_thickness,
+                cv2.LINE_AA,
+            )
+
     # 4. Centroid dot + direction arrow/text
     cv2.circle(frame, (cx, cy), 4, color, -1, lineType=cv2.LINE_AA)
     if direction != "Stationary":
@@ -181,6 +253,36 @@ def _draw_object_overlay(
     )
 
 
+def _draw_plate_overlay(frame: np.ndarray, detection: Dict[str, Any]) -> None:
+    """Draw a detector-only plate box and its independent Plate ID."""
+    x1, y1, x2, y2 = detection["bbox"]
+    color = (0, 220, 255)
+    cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
+    label = f"Plate {detection['plate_id']} ({detection['confidence']:.2f})"
+    font = cv2.FONT_HERSHEY_SIMPLEX
+    scale = 0.45
+    thickness = 1
+    (text_width, text_height), baseline = cv2.getTextSize(label, font, scale, thickness)
+    top = max(0, y1 - text_height - baseline - 4)
+    cv2.rectangle(
+        frame,
+        (x1, top),
+        (min(frame.shape[1] - 1, x1 + text_width + 6), y1),
+        color,
+        -1,
+    )
+    cv2.putText(
+        frame,
+        label,
+        (x1 + 3, max(text_height, y1 - baseline - 2)),
+        font,
+        scale,
+        (15, 23, 42),
+        thickness,
+        cv2.LINE_AA,
+    )
+
+
 def process_video(
     input_path: Path | str,
     output_dir: Path | str = DEFAULT_OUTPUT_DIR,
@@ -193,12 +295,15 @@ def process_video(
     cancel_event: Optional[threading.Event] = None,
     anpr_processor: Optional[AnprProcessor] = None,
     tracker: Optional[Any] = None,
+    plate_processor: Optional[PlateDetectionTracker] = None,
+    automatic_enhancement: bool = PLATE_AUTO_ENHANCE_DEFAULT,
 ) -> Dict[str, Any]:
-    """Run YOLOv8n + BoT-SORT detection and tracking on a video.
+    """Run YOLOv8n + BoT-SORT tracking and plate localization on a video.
 
     Produces:
       1. H.264 annotated MP4 video.
       2. Structured tracking JSON with video info, summaries, objects, and frame records.
+    The legacy anpr_processor argument supplies only its detector; OCR is not invoked.
     """
     if frame_skip < 1:
         raise VideoProcessingError("frame_skip must be >= 1.")
@@ -224,9 +329,23 @@ def process_video(
         tracker = ObjectTracker(conf=conf, imgsz=imgsz)
 
     plates_dir = out_dir / "plates"
-    anpr = anpr_processor or AnprProcessor(plates_dir=plates_dir)
-    if anpr.plates_dir is None:
-        anpr.plates_dir = plates_dir
+    if plate_processor is not None and anpr_processor is not None:
+        raise VideoProcessingError("Specify either plate_processor or anpr_processor, not both.")
+    if plate_processor is not None:
+        plates = plate_processor
+    elif anpr_processor is not None:
+        plates = PlateDetectionTracker(
+            plates_dir=plates_dir,
+            plate_detector=anpr_processor.plate_detector,
+            frame_interval=anpr_processor.frame_interval,
+        )
+    else:
+        plates = AnprProcessor(
+            plates_dir=plates_dir,
+            automatic_enhancement=automatic_enhancement,
+        )
+    if plates.plates_dir is None:
+        plates.plates_dir = plates_dir
 
     cap = cv2.VideoCapture(str(meta.path))
     if not cap.isOpened():
@@ -257,6 +376,7 @@ def process_video(
     track_step_dirs: Dict[int, Counter] = defaultdict(Counter)
 
     frame_records: List[Dict[str, Any]] = []
+    plate_readings: List[Dict[str, Any]] = []
     processed_frames = 0
     frame_idx = 0
     start_time = time.perf_counter()
@@ -277,10 +397,16 @@ def process_video(
             resized = resize_frame_if_needed(
                 frame, (meta.resized_width, meta.resized_height)
             )
-            detections = tracker.track_frame(resized)
+            try:
+                detections = tracker.track_frame(resized)
+            except Exception:
+                logger.exception("Object detection/tracking failed on frame %s; skipping detections.", frame_idx)
+                detections = []
 
-            # Pass 1: update track state & run ANPR on clean unannotated frame
-            pending_draws: List[Tuple[Any, str, Tuple[float, float], Optional[Dict[str, Any]]]] = []
+            # Pass 1: update tracks and detect plates on the clean frame.
+            pending_draws: List[
+                Tuple[Any, str, Tuple[float, float], List[Dict[str, Any]], Optional[Dict[str, Any]], float]
+            ] = []
             frame_objs: List[Dict[str, Any]] = []
             for det in detections:
                 tid = det.track_id
@@ -301,15 +427,59 @@ def process_video(
                     track_step_dirs[tid][direction] += 1
 
                 frame_ts = round(frame_idx / meta.fps, 3)
-                plate_info, _reading = anpr.process_vehicle(
-                    frame=resized,
-                    frame_index=frame_idx,
-                    track_id=tid,
-                    class_name=det.class_name,
-                    vehicle_bbox=det.bbox,
-                    timestamp_sec=frame_ts,
+                plate_detections: List[Dict[str, Any]] = []
+                best_plate: Optional[Dict[str, Any]] = None
+                if isinstance(plates, AnprProcessor):
+                    readings_before = len(plates.readings)
+                    best_plate, _plate_record = plates.process_vehicle(
+                        frame=resized,
+                        frame_index=frame_idx,
+                        track_id=tid,
+                        class_name=det.class_name,
+                        vehicle_bbox=det.bbox,
+                        timestamp_sec=frame_ts,
+                    )
+                    for plate_record in plates.readings[readings_before:]:
+                        plate_readings.append(
+                            {
+                                "track_id": plate_record.track_id,
+                                "frame": plate_record.frame,
+                                "raw_text": plate_record.raw_text,
+                                "cleaned_text": plate_record.cleaned_text,
+                                "confidence": plate_record.confidence,
+                                "crop_path": plate_record.crop_path,
+                                "is_valid_format": plate_record.is_valid_format,
+                                "timestamp_sec": plate_record.timestamp_sec,
+                                "plate_view": plate_record.plate_view,
+                                "det_confidence": plate_record.det_confidence,
+                                "sharpness": plate_record.sharpness,
+                                "crop_width": plate_record.crop_width,
+                                "crop_height": plate_record.crop_height,
+                                "clarity_score": plate_record.clarity_score,
+                                "variant": plate_record.variant,
+                                "normalized": plate_record.normalized,
+                                "crop_id": plate_record.crop_id,
+                                "original_crop_path": plate_record.original_crop_path,
+                                "enhanced_crop_path": plate_record.enhanced_crop_path,
+                            }
+                        )
+                else:
+                    plate_detections = plates.process_vehicle(
+                        frame=resized,
+                        frame_index=frame_idx,
+                        vehicle_track_id=tid,
+                        class_name=det.class_name,
+                        vehicle_bbox=det.bbox,
+                        timestamp_sec=frame_ts,
+                    )
+                speed_kmh = _estimate_speed_kmh(
+                    list(trails[tid]),
+                    meta.fps,
+                    frame_skip,
                 )
-                pending_draws.append((det, direction, dir_unit, plate_info))
+                pending_draws.append(
+                    (det, direction, dir_unit, plate_detections, best_plate, speed_kmh)
+                )
 
                 obj_rec: Dict[str, Any] = {
                     "track_id": tid,
@@ -319,15 +489,25 @@ def process_video(
                     "centroid": det.centroid,
                     "direction": direction,
                 }
-                if plate_info is not None:
-                    obj_rec["plate_text"] = plate_info["plate_text"]
-                    obj_rec["plate_confidence"] = plate_info["plate_confidence"]
-                    obj_rec["plate_uncertain"] = plate_info["plate_uncertain"]
-                    obj_rec["plate_view"] = plate_info.get("plate_view", "unknown")
+                if plate_detections:
+                    obj_rec["plate_detections"] = [
+                        {
+                            "plate_id": plate["plate_id"],
+                            "bbox": plate["bbox"],
+                            "confidence": plate["confidence"],
+                        }
+                        for plate in plate_detections
+                    ]
+                if best_plate:
+                    obj_rec["plate_text"] = best_plate.get("plate_text")
+                    obj_rec["plate_confidence"] = best_plate.get("plate_confidence")
+                    obj_rec["plate_status"] = best_plate.get("status", "Needs review")
                 frame_objs.append(obj_rec)
 
             # Pass 2: draw all visual overlays onto frame
-            for det, direction, dir_unit, plate_info in pending_draws:
+            for det, direction, dir_unit, plate_detections, best_plate, speed_kmh in pending_draws:
+                plate_text = best_plate.get("plate_text") if best_plate else None
+                plate_uncertain = bool(best_plate.get("plate_uncertain")) if best_plate else False
                 _draw_object_overlay(
                     frame=resized,
                     bbox=det.bbox,
@@ -338,9 +518,12 @@ def process_video(
                     trail=trails[det.track_id],
                     direction=direction,
                     dir_unit=dir_unit,
-                    plate_text=plate_info["plate_text"] if plate_info else None,
-                    plate_uncertain=bool(plate_info["plate_uncertain"]) if plate_info else False,
+                    plate_text=plate_text,
+                    plate_uncertain=plate_uncertain,
+                    speed_kmh=speed_kmh,
                 )
+                for plate_detection in plate_detections:
+                    _draw_plate_overlay(resized, plate_detection)
 
             writer.write(resized)
             frame_records.append(
@@ -369,12 +552,16 @@ def process_video(
         cap.release()
         writer.release()
 
+    plate_detection_enabled = plates.enabled
     if processed_frames == 0:
         if raw_video_path.exists():
             raw_video_path.unlink(missing_ok=True)
         raise VideoProcessingError("No frames could be processed from the video.")
 
+    _notify(progress_callback, 89.0, "Temporal voting and final plate aggregation...")
+
     # Release YOLO/PyTorch memory back to OS before spawning FFmpeg H.264 encode
+    plates.release_model()
     del tracker
     gc.collect()
     if sys.platform.startswith("linux"):
@@ -400,13 +587,19 @@ def process_video(
     processing_fps = processed_frames / elapsed
 
     # Build per-object summaries (assign each unique track ID to exactly one canonical class)
-    _notify(progress_callback, 96.0, "Generating tracking statistics and JSON...")
+    _notify(progress_callback, 96.0, "Saving tracking, quality, and plate recovery results...")
     object_summaries: List[Dict[str, Any]] = []
-    all_plate_readings: List[Dict[str, Any]] = []
     class_counts: Counter = Counter()
     category_counts: Dict[str, int] = {cat: 0 for cat in CATEGORIES}
     track_ids_by_class: Dict[str, List[int]] = defaultdict(list)
-    plates_detected_count = 0
+    if isinstance(plates, AnprProcessor):
+        plates_detected_count = sum(
+            1
+            for tid in track_points.keys()
+            if plates.aggregator.get_best_plate(tid) is not None
+        )
+    else:
+        plates_detected_count = plates.unique_plate_count
 
     for tid in sorted(track_points.keys()):
         votes = track_class_votes[tid]
@@ -431,46 +624,23 @@ def process_video(
             dominant_dir = track_step_dirs[tid].most_common(1)[0][0]
 
         avg_conf = sum(track_confidences[tid]) / len(track_confidences[tid])
+        speed_kmh = _estimate_speed_kmh(
+            pts,
+            meta.fps,
+            frame_skip,
+        )
         first_f = track_first_frame[tid]
         last_f = track_last_frame[tid]
         first_seen_sec = round(first_f / meta.fps, 3)
         last_seen_sec = round(last_f / meta.fps, 3)
         time_on_screen_sec = round(max(0.0, last_seen_sec - first_seen_sec), 3)
 
-        best_plate = (
-            anpr.aggregator.get_best_plate(tid)
-            if canonical_class in ANPR_VEHICLE_CLASSES
-            else None
-        )
-        if best_plate is not None:
-            plates_detected_count += 1
-        for rec in anpr.aggregator.get_readings(tid):
-            all_plate_readings.append(
-                {
-                    "track_id": rec.track_id,
-                    "frame": rec.frame,
-                    "timestamp_sec": rec.timestamp_sec,
-                    "plate_view": rec.plate_view,
-                    "raw_text": rec.raw_text,
-                    "cleaned_text": rec.cleaned_text,
-                    "confidence": rec.confidence,
-                    "det_confidence": rec.det_confidence,
-                    "sharpness": rec.sharpness,
-                    "crop_width": rec.crop_width,
-                    "crop_height": rec.crop_height,
-                    "clarity_score": rec.clarity_score,
-                    "crop_path": rec.crop_path,
-                    "is_valid_format": rec.is_valid_format,
-                }
-            )
-
         class_counts[canonical_class] += 1
         if category in category_counts:
             category_counts[category] += 1
         track_ids_by_class[canonical_class].append(tid)
 
-        object_summaries.append(
-            {
+        summary_item: Dict[str, Any] = {
                 "track_id": tid,
                 "class_name": canonical_class,
                 "category": category,
@@ -486,19 +656,32 @@ def process_video(
                 "displacement_unit": "pixels",
                 "dominant_direction": dominant_dir,
                 "trajectory": pts,
-                "plate_text": best_plate["plate_text"] if best_plate else None,
-                "plate_confidence": best_plate["plate_confidence"] if best_plate else None,
-                "plate_image_path": best_plate["plate_image_path"] if best_plate else None,
-                "plate_uncertain": bool(best_plate["plate_uncertain"]) if best_plate else False,
-                "plate_valid_format": bool(best_plate["is_valid_format"]) if best_plate else False,
-                "plate_reading_count": int(best_plate["reading_count"]) if best_plate else 0,
-                "plate_view": best_plate.get("plate_view", "unknown") if best_plate else None,
-                "plate_timestamp_sec": best_plate.get("plate_timestamp_sec") if best_plate else None,
-                "plate_clarity_score": best_plate.get("plate_clarity_score") if best_plate else None,
-                "front_plate": best_plate.get("front_plate") if best_plate else None,
-                "rear_plate": best_plate.get("rear_plate") if best_plate else None,
+                "estimated_speed_kmh": speed_kmh,
+                "speed_unit": "km/h",
+                "speed_calibration": "approximate",
             }
-        )
+        if isinstance(plates, AnprProcessor):
+            best_plate = plates.aggregator.get_best_plate(tid)
+            if best_plate:
+                summary_item.update(
+                    {
+                        "plate_text": best_plate.get("plate_text"),
+                        "plate_confidence": best_plate.get("plate_confidence"),
+                        "plate_image_path": best_plate.get("plate_image_path"),
+                        "plate_uncertain": best_plate.get("plate_uncertain"),
+                        "plate_valid_format": best_plate.get("is_valid_format"),
+                        "plate_reading_count": best_plate.get("reading_count"),
+                        "plate_view": best_plate.get("plate_view"),
+                        "plate_timestamp_sec": best_plate.get("plate_timestamp_sec"),
+                        "plate_clarity_score": best_plate.get("plate_clarity_score"),
+                        "plate_status": best_plate.get("status", "Needs review"),
+                        "plate_candidates": best_plate.get("candidates", []),
+                        "plate_normalized": best_plate.get("normalized", False),
+                        "front_plate": None,
+                        "rear_plate": None,
+                    }
+                )
+        object_summaries.append(summary_item)
 
     all_target_class_counts = {
         cname: int(class_counts.get(cname, 0)) for cname in TARGET_CLASSES.values()
@@ -511,8 +694,8 @@ def process_video(
         "detected_classes": {k: int(v) for k, v in sorted(class_counts.items())},
         "track_ids_by_class": dict(sorted(track_ids_by_class.items())),
         "has_detections": has_detections,
-        "anpr_enabled": anpr.enabled,
-        "ocr_engine": ANPR_OCR_ENGINE,
+        "anpr_enabled": plate_detection_enabled,
+        "plate_detection_enabled": plate_detection_enabled,
         "plates_detected_count": plates_detected_count,
         "message": (
             "Tracking completed successfully."
@@ -541,7 +724,10 @@ def process_video(
         "video_info": video_info,
         "summary": summary,
         "objects": object_summaries,
-        "plate_readings": all_plate_readings,
+        "plate_readings": plate_readings,
+        "plate_detections": getattr(plates, "detections", []),
+        "plate_crops": getattr(plates, "crop_records", []),
+        "plate_cache_paths": sorted(getattr(plates, "cache_paths", set())),
         "frames": frame_records,
     }
 
@@ -556,5 +742,8 @@ def process_video(
         "video_info": video_info,
         "summary": summary,
         "objects": object_summaries,
-        "plate_readings": all_plate_readings,
+        "plate_readings": plate_readings,
+        "plate_detections": getattr(plates, "detections", []),
+        "plate_crops": getattr(plates, "crop_records", []),
+        "plate_cache_paths": sorted(getattr(plates, "cache_paths", set())),
     }

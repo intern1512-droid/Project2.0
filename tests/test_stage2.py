@@ -48,6 +48,7 @@ class FakePgStore:
     def __init__(self) -> None:
         self.rows: Dict[str, Dict[str, Any]] = {}
         self.zone_rows: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        self.quality_reports: Dict[str, Dict[str, Any]] = {}
         self.ddl_executed: bool = False
 
     def conn_factory(self):
@@ -78,10 +79,18 @@ class _FakePgCursor:
             self._store.zone_rows.setdefault(job_id, {})[zone_id] = dict(_unwrap_jsonb(zone_json))
             self.rowcount = 1
             self._result = None
+        elif norm.startswith("INSERT INTO VIDEO_QUALITY_REPORTS"):
+            p = dict(params)
+            self._store.quality_reports[p["job_id"]] = _unwrap_jsonb(p["report"])
+            self._result = None
         elif norm.startswith("SELECT ZONE_JSON FROM ZONES"):
             job_id = params[0]
             zmap = self._store.zone_rows.get(job_id, {})
             self._result = [{"zone_json": dict(z)} for z in zmap.values()]
+        elif norm.startswith("SELECT * FROM PLATE_CROPS"):
+            self._result = []
+        elif norm.startswith("SELECT * FROM VEHICLE_PLATES"):
+            self._result = []
         elif norm.startswith("DELETE FROM ZONES WHERE JOB_ID = %S AND ZONE_ID = %S"):
             job_id, zone_id = params
             zmap = self._store.zone_rows.get(job_id, {})
@@ -235,7 +244,11 @@ class Stage2Tests(unittest.TestCase):
             out_mp4 = out_dir / f"{output_prefix}_annotated.mp4"
             out_json = out_dir / f"{output_prefix}_tracking.json"
             _create_mp4_bytes(out_mp4, width=320, height=240, num_frames=4)
-            out_json.write_text('{"frames": []}', encoding="utf-8")
+            out_json.write_text(
+                '{"video_info": {}, "summary": {}, "objects": [], "frames": [], '
+                '"plate_readings": [], "plate_crops": []}',
+                encoding="utf-8",
+            )
             progress_callback(100.0, "Done")
             return {
                 "annotated_video_path": str(out_mp4),
@@ -276,7 +289,10 @@ class Stage2Tests(unittest.TestCase):
         self.assertEqual(up["width"], 320)
         self.assertEqual(up["height"], 240)
         self.assertTrue(up["db_connected"])
+        self.assertGreater(up["quality_report"]["sample_count"], 0)
+        self.assertIn("overall_score", up["quality_report"])
         self.assertTrue(pg_store.ddl_executed)
+        self.assertEqual(pg_store.quality_reports[job_id], up["quality_report"])
 
         pre_res = client.get(f"/api/results/{job_id}")
         self.assertEqual(pre_res.status_code, 409)
@@ -313,6 +329,12 @@ class Stage2Tests(unittest.TestCase):
         self.assertEqual(r_data["summary"]["total_unique_objects"], 2)
         self.assertEqual(r_data["summary"]["category_counts"]["humans"], 1)
         self.assertEqual(r_data["summary"]["category_counts"]["vehicles"], 1)
+
+        recovery = client.get(f"/api/results/{job_id}/recovery")
+        self.assertEqual(recovery.status_code, 200)
+        self.assertEqual(recovery.json()["quality_report"], up["quality_report"])
+        self.assertEqual(recovery.json()["vehicles"], [])
+        self.assertEqual(client.get(f"/api/source-video/{job_id}").status_code, 200)
 
         vid_full = client.get(f"/api/video/{job_id}")
         self.assertEqual(vid_full.status_code, 200)

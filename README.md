@@ -35,12 +35,13 @@ Open `http://127.0.0.1:8000` in your browser.
 - `POST /api/upload` — Upload and validate MP4/AVI/MOV (max 100 MB / 2 min)
 - `POST /api/start/{job_id}` — Start background tracking (blocks duplicate runs)
 - `GET /api/status/{job_id}` — Real-time progress % and status
-- `GET /api/results/{job_id}` — Summary counts, video metadata, and tracked vehicles with ANPR plates
+- `GET /api/results/{job_id}` — Summary counts, video metadata, and tracked objects
 - `GET /api/results/{job_id}/plate-image/{track_id}` — Best cropped license plate thumbnail for a vehicle
+- `GET /api/results/{job_id}/plate-detections/{plate_id}/crop` — Latest saved crop for a stable Plate ID
 - `GET /api/video/{job_id}` — Range-capable H.264 stream (`?download=1` for download)
 - `GET /api/history` — Recent jobs from PostgreSQL (with graceful offline fallback)
 - `GET /api/analytics/{job_id}` — Full post-processing analytics from saved tracking JSON
-- `GET /api/analytics/{job_id}/plates` — Tracked vehicles and per-frame raw/cleaned plate readings
+- `GET /api/analytics/{job_id}/plates` — Vehicles, detector-only plate observations, and legacy OCR readings
 - `GET /api/analytics/{job_id}/report.csv` — Download CSV tracking & number plate report
 - `GET /api/analytics/{job_id}/report.json` — Download structured JSON tracking & number plate report
 - `GET /api/analytics/{job_id}/snapshot` — Resized clean frame snapshot
@@ -58,39 +59,13 @@ Open `http://127.0.0.1:8000` in your browser.
 - `POST /api/analysis/{job_id}/zones/compute` — Compute entry/exit, occupancy, and dwell time stats
 - `GET /api/analysis/{job_id}/zones/stats` — Retrieve computed zone statistics & timeline events
 
-## Number Plate Detection (ANPR)
+## Number Plate Detection
 
-For every tracked motor vehicle (`car`, `motorcycle`, `bus`, `truck`), the pipeline can run Automatic Number Plate Recognition using a second YOLO plate-localization model inside vehicle crops, clear-frame selection scored by plate size (`ANPR_MIN_CROP_WIDTH`, `ANPR_MIN_CROP_HEIGHT`, `ANPR_MIN_CROP_AREA`), blur sharpness (Laplacian variance), and detector confidence, OpenCV crop preprocessing (upscale, grayscale, bilateral denoise, adaptive threshold), **EasyOCR** (swappable via `ANPR_OCR_ENGINE=easyocr|paddleocr`), Indian format validation (`^[A-Z]{2}[0-9]{2}[A-Z]{1,3}[0-9]{4}$` and BH series `^[0-9]{2}BH[0-9]{4}[A-Z]{1,2}$`) with position-aware OCR confusion correction (`0/O`, `1/I`, `8/B`, `5/S`), timestamped plate crop saving, front and rear plate view tracking (`front`, `rear`, `front+rear`), and multi-frame voting (`frequency x confidence`).
+The pipeline runs a dedicated YOLOv8n plate detector on crops from the OpenCV frames already used by YOLO + BoT-SORT. It samples vehicles using `ANPR_FRAME_INTERVAL`, runs plate inference on CPU at 320px, tracks detections with sequential Plate IDs scoped to each video job, and records the associated vehicle track, frame, timestamp, confidence, bounding box, and saved crop. Cars and motorcycles are included. Plate IDs are a separate namespace from human and vehicle track IDs.
 
-### 1. Where to Get a License Plate YOLO Model
-The default `yolov8n.pt` COCO weights do not include a license plate class. Download or train a dedicated YOLO `.pt` model:
-- **Roboflow Universe:** Search for `"license plate detection yolov8"` (e.g., *License Plate Recognition* datasets with exported YOLOv8 PyTorch weights or datasets).
-- **Kaggle:** Search for `"indian license plate detection yolov8"` or `"vehicle number plate detection"` datasets/models.
+The bundled `models/license_plate_yolov8n.pt` checkpoint is a general license-plate detector published by [Koushim on Hugging Face](https://huggingface.co/Koushim/yolov8-license-plate-detection/tree/9aaa5cd490abe0c165882ba87f4f62658ab54d01) under the MIT license (see [the bundled notice](./models/LICENSE.Koushim.txt)). Its SHA-256 is `2D95861825BB4184404344C9CF809F40FD31DBA785FE54E8BA5B9A3583789822`. It is not documented as India-trained, so Indian-specific accuracy is not claimed. Set `PLATE_MODEL_PATH` in `.env` to use another compatible YOLO plate model. If the configured model is unavailable, existing vehicle tracking continues and the processing summary reports plate detection as unavailable.
 
-### 2. How to Train Your Own Plate Detector
-Export a labeled plate dataset in YOLOv8 format (`data.yaml`) from Roboflow Universe or Kaggle and run:
-```powershell
-yolo detect train model=yolov8n.pt data=path/to/plates/data.yaml imgsz=640 epochs=50 batch=16
-```
-Your trained weights will be saved at `runs/detect/train/weights/best.pt`.
-
-### 3. Configuring `.env`
-Point `PLATE_MODEL_PATH` to your `.pt` weights file (if unset or missing, vehicle tracking runs normally and plate detection is skipped):
-```env
-PLATE_MODEL_PATH=models/license_plate_detector.pt
-ANPR_OCR_ENGINE=easyocr
-ANPR_PLATE_CONFIDENCE=0.25
-ANPR_FRAME_INTERVAL=3
-ANPR_LOW_CONFIDENCE_THRESHOLD=0.60
-```
-
-### 4. Accuracy & Known Limitations
-OCR accuracy depends heavily on source video resolution, plate pixel size, lighting, and camera angle:
-- **Small / distant plates:** Plates smaller than `32x12` px after resizing are skipped because characters lack sufficient pixels for reliable OCR. Use higher-resolution input when plate reading is critical.
-- **Motion blur:** Fast-moving vehicles cause smearing; blurry plate crops (low Laplacian variance) are automatically skipped.
-- **Night & glare video:** Low light, headlight glare, and IR reflection reduce contrast and cause character misreads.
-- **Angled / skewed plates:** Steep perspective angles or partially occluded plates degrade character segmentation.
-- **Low-confidence reads:** Plates below `ANPR_LOW_CONFIDENCE_THRESHOLD` or failing Indian format validation are flagged as **uncertain** in the UI and reports rather than presented as verified.
+OCR and registration-number reading are enabled by the default ANPR processor. Set `ANPR_OCR_ENGINE=easyocr` in `.env` (the default) or use the supported PaddleOCR adapter. Vehicle speed in the dashboard and overlays is an approximate estimate based on tracked pixel movement and `PIXELS_PER_METER` (default `20.0`), not calibrated real-world speed enforcement data.
 =======
 # Project1
 >>>>>>> 611825f6ba4a6bbe19bcb10584168ea242aacfb5

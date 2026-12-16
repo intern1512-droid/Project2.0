@@ -1,0 +1,101 @@
+{
+  "job_id": "f9168dfa1e85",
+  "filename": "WhatsApp_Video_2026-12-15_at_4.19.37_PM__1_.mp4",
+  "file_size_bytes": 4078702,
+  "duration_seconds": 18.7,
+  "fps": 30.0,
+  "frame_count": 561,
+  "width": 848,
+  "height": 472,
+  "original_width": 848,
+  "original_height": 472,
+  "status": "completed",
+  "progress": 100.0,
+  "progress_message": "Analysis complete.",
+  "error": null,
+  "frame_skip": 2,
+  "conf": 0.25,
+  "video_info": {
+    "filename": "f9168dfa1e85_WhatsApp_Video_2026-12-15_at_4.19.37_PM__1_.mp4",
+    "fps": 30.0,
+    "output_fps": 15.0,
+    "width": 848,
+    "height": 472,
+    "original_width": 848,
+    "original_height": 472,
+    "duration_seconds": 18.7,
+    "frame_count": 561,
+    "processed_frames": 281,
+    "frame_skip": 2,
+    "processing_time_seconds": 77.989,
+    "processing_fps": 3.6
+  },
+  "summary": {
+    "total_unique_objects": 19,
+    "category_counts": {
+      "humans": 0,
+      "vehicles": 19,
+      "animals": 0
+    },
+    "class_counts": {
+      "person": 0,
+      "bicycle": 0,
+      "car": 9,
+      "motorcycle": 0,
+      "bus": 2,
+      "truck": 8,
+      "bird": 0,
+      "cat": 0,
+      "dog": 0,
+      "horse": 0,
+      "sheep": 0,
+      "cow": 0
+    },
+    "detected_classes": {
+      "bus": 2,
+      "car": 9,
+      "truck": 8
+    },
+    "track_ids_by_class": {
+      "bus": [
+        27,
+        86
+      ],
+      "car": [
+        1,
+        10,
+        16,
+        23,
+        26,
+        37,
+        38,
+        44,
+        96
+      ],
+      "truck": [
+        4,
+        29,
+        64,
+        79,
+        93,
+        99,
+        100,
+        106
+      ]
+    },
+    "has_detections": true,
+    "anpr_enabled": true,
+    "plate_detection_enabled": true,
+    "plates_detected_count": 7,
+    "message": "Tracking completed successfully."
+  },
+  "file_paths": {
+    "input_video": "C:\\Users\\samik\\Project2.0\\storage\\uploads\\f9168dfa1e85_WhatsApp_Video_2026-12-15_at_4.19.37_PM__1_.mp4",
+    "annotated_video": "C:\\Users\\samik\\Project2.0\\storage\\jobs\\f9168dfa1e85\\f9168dfa1e85_annotated.mp4",
+    "tracking_json": "C:\\Users\\samik\\Project2.0\\storage\\jobs\\f9168dfa1e85\\f9168dfa1e85_tracking.json"
+  },
+  "created_at": "2026-12-16T11:16:55.800598+05:30",
+  "updated_at": "2026-12-16T05:48:44.015260+00:00",
+  "started_at": "2026-12-16T11:17:18.160547+05:30",
+  "completed_at": "2026-12-16T05:48:44.015231+00:00"
+}

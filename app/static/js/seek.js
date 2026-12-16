@@ -30,6 +30,7 @@
     prediction: null,
     predictionEnabled: true,
     highlightedTrackId: null,
+    objects: [],
     onTimeChangeCallback: null,
     onTrackSelectCallback: null,
   };
@@ -118,6 +119,23 @@
     if (!layout) return;
 
     const { offsetX, offsetY, drawW, drawH } = layout;
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+    ctx.fillRect(0, 0, canvas.width, 42);
+    ctx.fillStyle = "#38bdf8";
+    ctx.beginPath();
+    ctx.arc(16, 21, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 13px sans-serif";
+    ctx.fillText("Recognition complete", 28, 26);
+    const timeLabel = new Date(Number(video.currentTime || 0) * 1000)
+      .toISOString()
+      .slice(11, 19);
+    ctx.textAlign = "right";
+    ctx.fillText(timeLabel, canvas.width - 12, 26);
+    ctx.textAlign = "left";
+    ctx.restore();
     const procW = Number(seekState.videoInfo.width) || layout.vidW;
     const procH = Number(seekState.videoInfo.height) || layout.vidH;
     const origW = Number(seekState.videoInfo.original_width) || procW;
@@ -190,6 +208,52 @@
         ctx.beginPath();
         ctx.arc(ccx, ccy, 6, 0, Math.PI * 2);
         ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    // 2b. Recognition-style labels for vehicles (type, plate, estimated speed)
+    const vehicleClasses = new Set(["car", "motorcycle", "bus", "truck"]);
+    const objectById = new Map(
+      (seekState.objects || []).map((obj) => [String(obj.track_id), obj])
+    );
+    if (frameObj && Array.isArray(frameObj.objects)) {
+      frameObj.objects.forEach((item) => {
+        if (!vehicleClasses.has(item.class_name)) return;
+        const [x1, y1, x2, y2] = item.bbox || [0, 0, 0, 0];
+        const [cx1, cy1] = toCanvasProc(x1, y1);
+        const [cx2, cy2] = toCanvasProc(x2, y2);
+        const obj = objectById.get(String(item.track_id)) || {};
+        const plateText = obj.plate_text || item.plate_text || "Detecting";
+        const speed = Number(obj.estimated_speed_kmh || 0);
+        const lines = [
+          `Type: ${String(item.class_name).charAt(0).toUpperCase()}${String(item.class_name).slice(1)}`,
+          `Number Plate: ${plateText}`,
+          `Speed: ${speed.toFixed(0)} km/h`,
+        ];
+
+        ctx.save();
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(cx1, cy1, cx2 - cx1, cy2 - cy1);
+
+        ctx.font = "bold 12px sans-serif";
+        const widths = lines.map((line) => ctx.measureText(line).width);
+        const panelWidth = Math.ceil(Math.max(...widths) + 12);
+        const panelHeight = lines.length * 18 + 8;
+        let panelX = cx1;
+        let panelY = cy2 + 4;
+        if (panelX + panelWidth > canvas.width) panelX = canvas.width - panelWidth - 4;
+        if (panelY + panelHeight > canvas.height) panelY = Math.max(4, cy1 - panelHeight - 4);
+
+        ctx.fillStyle = "rgba(37, 99, 235, 0.92)";
+        ctx.fillRect(panelX, panelY, panelWidth, panelHeight);
+        ctx.strokeStyle = "#ef4444";
+        ctx.strokeRect(panelX, panelY, panelWidth, panelHeight);
+        ctx.fillStyle = "#ffffff";
+        lines.forEach((line, index) => {
+          ctx.fillText(line, panelX + 6, panelY + 17 + index * 18);
+        });
         ctx.restore();
       });
     }
@@ -430,9 +494,10 @@
     seekToTime,
     seekToFrame,
     renderOverlay,
-    setFrameData(frames, videoInfo) {
+    setFrameData(frames, videoInfo, objects) {
       seekState.frames = frames || [];
       seekState.videoInfo = videoInfo || {};
+      seekState.objects = objects || [];
       renderTimelineMarkers();
       renderOverlay();
     },

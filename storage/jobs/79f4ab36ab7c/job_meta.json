@@ -1,0 +1,80 @@
+{
+  "job_id": "79f4ab36ab7c",
+  "filename": "person-bicycle-car-detection.mp4",
+  "file_size_bytes": 6031199,
+  "duration_seconds": 53.917,
+  "fps": 12.0,
+  "frame_count": 647,
+  "width": 768,
+  "height": 432,
+  "original_width": 768,
+  "original_height": 432,
+  "status": "completed",
+  "progress": 100.0,
+  "progress_message": "Analysis complete.",
+  "error": null,
+  "frame_skip": 10,
+  "conf": 0.25,
+  "video_info": {
+    "filename": "79f4ab36ab7c_person-bicycle-car-detection.mp4",
+    "fps": 12.0,
+    "output_fps": 1.2,
+    "width": 768,
+    "height": 432,
+    "original_width": 768,
+    "original_height": 432,
+    "duration_seconds": 53.917,
+    "frame_count": 647,
+    "processed_frames": 65,
+    "frame_skip": 10,
+    "processing_time_seconds": 9.383,
+    "processing_fps": 6.93
+  },
+  "summary": {
+    "total_unique_objects": 1,
+    "category_counts": {
+      "humans": 0,
+      "vehicles": 1,
+      "animals": 0
+    },
+    "class_counts": {
+      "person": 0,
+      "bicycle": 0,
+      "car": 1,
+      "motorcycle": 0,
+      "bus": 0,
+      "truck": 0,
+      "bird": 0,
+      "cat": 0,
+      "dog": 0,
+      "horse": 0,
+      "sheep": 0,
+      "cow": 0
+    },
+    "detected_classes": {
+      "car": 1
+    },
+    "track_ids_by_class": {
+      "car": [
+        10
+      ]
+    },
+    "has_detections": true,
+    "anpr_enabled": true,
+    "plate_detection_enabled": true,
+    "plates_detected_count": 0,
+    "recognized_vehicles_count": 0,
+    "ocr_enabled": true,
+    "ocr_error": null,
+    "message": "Tracking completed successfully."
+  },
+  "file_paths": {
+    "input_video": "C:\\Users\\samik\\Project2.0\\storage\\uploads\\79f4ab36ab7c_person-bicycle-car-detection.mp4",
+    "annotated_video": "C:\\Users\\samik\\Project2.0\\storage\\jobs\\79f4ab36ab7c\\79f4ab36ab7c_annotated.mp4",
+    "tracking_json": "C:\\Users\\samik\\Project2.0\\storage\\jobs\\79f4ab36ab7c\\79f4ab36ab7c_tracking.json"
+  },
+  "created_at": "2026-12-15T16:58:03.735536+05:30",
+  "updated_at": "2026-12-15T11:28:20.319921+00:00",
+  "started_at": "2026-12-15T16:58:04.090995+05:30",
+  "completed_at": "2026-12-15T11:28:20.319901+00:00"
+}

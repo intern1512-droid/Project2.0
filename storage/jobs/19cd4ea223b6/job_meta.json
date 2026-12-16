@@ -1,0 +1,27 @@
+{
+  "job_id": "19cd4ea223b6",
+  "filename": "WhatsApp_Video_2026-12-15_at_4.19.37_PM__1_.mp4",
+  "file_size_bytes": 4078702,
+  "duration_seconds": 18.7,
+  "fps": 30.0,
+  "frame_count": 561,
+  "width": 848,
+  "height": 472,
+  "original_width": 848,
+  "original_height": 472,
+  "status": "uploaded",
+  "progress": 0.0,
+  "progress_message": "Ready to start analysis.",
+  "error": null,
+  "video_info": null,
+  "summary": null,
+  "file_paths": {
+    "input_video": "C:\\Users\\samik\\Project2.0\\storage\\uploads\\19cd4ea223b6_WhatsApp_Video_2026-12-15_at_4.19.37_PM__1_.mp4",
+    "annotated_video": null,
+    "tracking_json": null
+  },
+  "started_at": null,
+  "completed_at": null,
+  "created_at": "2026-12-15T11:45:51.453166+00:00",
+  "updated_at": "2026-12-15T11:45:51.453188+00:00"
+}

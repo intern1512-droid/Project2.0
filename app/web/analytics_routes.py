@@ -138,6 +138,19 @@ async def get_analytics(job_id: str, request: Request) -> Dict[str, Any]:
         attach_plate_urls(job_id, obj)
     for veh in analytics.get("vehicles") or []:
         attach_plate_urls(job_id, veh)
+    jm: JobManager = request.app.state.job_manager
+    plate_detections, _ = jm.repo.list_plate_detections(job_id)
+    plate_detections = [
+        detection
+        for detection in plate_detections
+        if isinstance(detection, dict) and detection.get("plate_id") is not None
+    ]
+    if not plate_detections:
+        plate_detections = tracking_data.get("plate_detections") or []
+    for detection in plate_detections:
+        detection["crop_url"] = (
+            f"/api/results/{job_id}/plate-detections/{int(detection['plate_id'])}/crop"
+        )
 
     return {
         "job_id": job_id,
@@ -147,6 +160,7 @@ async def get_analytics(job_id: str, request: Request) -> Dict[str, Any]:
         "objects_over_time": analytics["objects_over_time"],
         "objects": analytics["objects"],
         "vehicles": analytics.get("vehicles") or [],
+        "plate_detections": plate_detections,
         "line_crossings": saved_crossings,
         "snapshot_url": f"/api/analytics/{job_id}/snapshot",
         "heatmap_url": f"/api/analytics/{job_id}/heatmap",
@@ -325,7 +339,7 @@ async def download_json_report(job_id: str, request: Request):
 
 @router.get("/{job_id}/plates")
 async def get_vehicle_plates(job_id: str, request: Request) -> Dict[str, Any]:
-    """Return tracked vehicles with ANPR plates and raw per-frame plate readings."""
+    """Return vehicles, legacy OCR readings, and detector-only plate observations."""
     _, tracking_data, _ = _load_job_and_tracking(request, job_id)
     analytics = compute_analytics_summary(tracking_data)
     vehicles = analytics.get("vehicles") or []
@@ -335,10 +349,23 @@ async def get_vehicle_plates(job_id: str, request: Request) -> Dict[str, Any]:
     readings, db_err = jm.repo.list_plate_readings(job_id)
     if not readings:
         readings = tracking_data.get("plate_readings") or []
+    detections, detection_db_err = jm.repo.list_plate_detections(job_id)
+    detections = [
+        detection
+        for detection in detections
+        if isinstance(detection, dict) and detection.get("plate_id") is not None
+    ]
+    if not detections:
+        detections = tracking_data.get("plate_detections") or []
+    for detection in detections:
+        detection["crop_url"] = (
+            f"/api/results/{job_id}/plate-detections/{int(detection['plate_id'])}/crop"
+        )
     return {
         "job_id": job_id,
         "vehicles": vehicles,
         "plate_readings": readings,
-        "db_connected": db_err is None,
-        "db_error": db_err,
+        "plate_detections": detections,
+        "db_connected": db_err is None and detection_db_err is None,
+        "db_error": db_err or detection_db_err,
     }

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import hashlib
 import re
 from collections import defaultdict, deque
 from dataclasses import dataclass
@@ -22,9 +23,14 @@ from app.config import (
     ANPR_OCR_ENGINE,
     ANPR_PLATE_CONFIDENCE,
     ANPR_VEHICLE_CLASSES,
+    PLATE_AUTO_ENHANCE_DEFAULT,
+    PLATE_MIN_AGREEING_FRAMES,
+    PLATE_FORMAT_PATTERNS,
+    PLATE_TOP_CROPS_PER_TRACK,
     PLATE_MODEL_PATH,
 )
 from app.engine.ocr_engine import BaseOcrEngine, OcrResult, create_ocr_engine
+from app.services.plate_recovery import enhancement_candidates, plate_quality_metrics, temporal_vote
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +42,10 @@ INDIAN_BH_PLATE_RE = re.compile(r"^[0-9]{2}BH[0-9]{4}[A-Z]{1,2}$")
 
 _DIGIT_TO_LETTER = {"0": "O", "1": "I", "8": "B", "5": "S"}
 _LETTER_TO_DIGIT = {"O": "0", "I": "1", "B": "8", "S": "5"}
+try:
+    PLATE_FORMAT_REGEXES = tuple(re.compile(pattern) for pattern in PLATE_FORMAT_PATTERNS)
+except re.error as exc:
+    raise ValueError(f"Invalid PLATE_FORMAT_PATTERNS configuration: {exc}") from exc
 
 
 @dataclass
@@ -65,6 +75,19 @@ class PlateReadingRecord:
     crop_width: int = 0
     crop_height: int = 0
     clarity_score: float = 0.0
+    variant: str = "original"
+    normalized: bool = False
+    crop_id: Optional[str] = None
+    original_crop_path: Optional[str] = None
+    enhanced_crop_path: Optional[str] = None
+
+
+@dataclass
+class _PlateTrack:
+    plate_id: int
+    vehicle_track_id: int
+    bbox: List[int]
+    last_frame: int
 
 
 class PlateDetectorProtocol(Protocol):
@@ -91,11 +114,14 @@ class YoloPlateDetector:
         self._model = None
         self._load_attempted = False
         self._load_error: Optional[str] = None
+        self.device: int | str = "cpu"
 
     @property
     def is_available(self) -> bool:
         if self._model is not None:
             return True
+        if self._load_attempted:
+            return False
         if not self.model_path:
             return False
         path = Path(self.model_path)
@@ -117,14 +143,26 @@ class YoloPlateDetector:
             return False
 
         try:
+            import torch
             from ultralytics import YOLO
 
+            self.device = 0 if torch.cuda.is_available() else "cpu"
+            logger.info(
+                "License plate detector using %s.",
+                "CUDA GPU" if self.device == 0 else "CPU",
+            )
             self._model = YOLO(str(path))
             return True
         except Exception as exc:
             self._load_error = f"Failed to load plate YOLO model '{self.model_path}': {exc}"
             logger.warning("%s Skipping ANPR plate detection.", self._load_error)
             return False
+
+    def release(self) -> None:
+        """Release model memory after a video job completes."""
+        self._model = None
+        self._load_attempted = False
+        self._load_error = None
 
     def detect_plates(self, vehicle_crop: np.ndarray) -> List[PlateDetection]:
         """Run license-plate YOLO detection inside a cropped vehicle image."""
@@ -137,6 +175,8 @@ class YoloPlateDetector:
             source=vehicle_crop,
             conf=self.conf,
             imgsz=self.imgsz,
+            device=self.device,
+            max_det=5,
             verbose=False,
         )
         if not results:
@@ -187,10 +227,10 @@ def _apply_char_map(segment: str, mapping: Dict[str, str]) -> str:
 
 
 def is_valid_indian_plate(text: str) -> bool:
-    """Return True if text matches standard Indian or BH series plate format."""
+    """Return True if text matches one of the configured plate formats."""
     if not text:
         return False
-    return bool(INDIAN_STANDARD_PLATE_RE.match(text) or INDIAN_BH_PLATE_RE.match(text))
+    return any(pattern.fullmatch(text) is not None for pattern in PLATE_FORMAT_REGEXES)
 
 
 def correct_indian_plate_ocr(cleaned_text: str) -> str:
@@ -369,6 +409,13 @@ class PlateVoteAggregator:
     def add_reading(self, record: PlateReadingRecord) -> None:
         self._readings[record.track_id].append(record)
 
+    def remove_crop(self, track_id: int, crop_id: str) -> None:
+        self._readings[track_id] = [
+            record
+            for record in self._readings.get(track_id, [])
+            if record.crop_id != crop_id
+        ]
+
     def get_readings(self, track_id: int) -> List[PlateReadingRecord]:
         return list(self._readings.get(track_id, []))
 
@@ -421,8 +468,28 @@ class PlateVoteAggregator:
                 best_timestamp_sec = round(float(clearest.timestamp_sec), 3)
                 best_clarity = round(float(clearest.clarity_score), 4)
 
-        conf_rounded = round(max(0.0, min(1.0, best_avg_conf)), 4)
-        uncertain = (conf_rounded < self.low_confidence_threshold) or (not best_valid)
+        voted = temporal_vote(
+            [
+                {
+                    "frame": record.frame,
+                    "text": record.cleaned_text,
+                    "confidence": record.confidence,
+                    "variant": record.variant,
+                    "quality_weight": max(0.1, record.clarity_score),
+                }
+                for record in records
+            ],
+            min_agreeing_frames=PLATE_MIN_AGREEING_FRAMES,
+        )
+        if voted["final_text"]:
+            best_text = voted["final_text"]
+            best_valid = is_valid_indian_plate(best_text)
+        conf_rounded = round(
+            max(0.0, min(1.0, min(best_avg_conf, float(voted["confidence"])))), 4
+        )
+        if conf_rounded < self.low_confidence_threshold and voted["status"] == "High confidence":
+            voted["status"] = "Needs review"
+        uncertain = voted["status"] != "High confidence"
 
         views_present = {r.plate_view for r in records if r.plate_view in ("front", "rear")}
         if "front" in views_present and "rear" in views_present:
@@ -446,6 +513,12 @@ class PlateVoteAggregator:
             "plate_view": detected_view,
             "plate_timestamp_sec": best_timestamp_sec,
             "plate_clarity_score": best_clarity,
+            "status": voted["status"],
+            "candidates": voted["candidates"],
+            "agreeing_frames": voted["agreeing_frames"],
+            "normalized": any(
+                record.normalized and record.cleaned_text == best_text for record in records
+            ),
         }
 
         if view is None:
@@ -493,6 +566,163 @@ def crop_region(frame: np.ndarray, bbox: List[int], pad: int = 2) -> np.ndarray:
     return frame[y1:y2, x1:x2]
 
 
+class PlateDetectionTracker:
+    """Detect, associate, and save plate crops without reading plate text."""
+
+    def __init__(
+        self,
+        plates_dir: Optional[Path] = None,
+        plate_detector: Optional[PlateDetectorProtocol] = None,
+        frame_interval: int = ANPR_FRAME_INTERVAL,
+        max_age_frames: int = 30,
+        match_iou_threshold: float = 0.1,
+    ) -> None:
+        self.plates_dir = Path(plates_dir) if plates_dir is not None else None
+        self.plate_detector: PlateDetectorProtocol = plate_detector or YoloPlateDetector()
+        self.frame_interval = max(1, int(frame_interval))
+        self.max_age_frames = max(1, int(max_age_frames))
+        self.match_iou_threshold = max(0.0, min(1.0, float(match_iou_threshold)))
+        self._vehicle_seen_counts: Dict[int, int] = defaultdict(int)
+        self._tracks: Dict[int, _PlateTrack] = {}
+        self._next_plate_id = 1
+        self.detections: List[Dict[str, Any]] = []
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.plate_detector and self.plate_detector.is_available)
+
+    @property
+    def unique_plate_count(self) -> int:
+        return self._next_plate_id - 1
+
+    def release_model(self) -> None:
+        release = getattr(self.plate_detector, "release", None)
+        if callable(release):
+            release()
+
+    @staticmethod
+    def _iou(first: List[int], second: List[int]) -> float:
+        x1 = max(first[0], second[0])
+        y1 = max(first[1], second[1])
+        x2 = min(first[2], second[2])
+        y2 = min(first[3], second[3])
+        intersection = max(0, x2 - x1) * max(0, y2 - y1)
+        if intersection == 0:
+            return 0.0
+        first_area = max(0, first[2] - first[0]) * max(0, first[3] - first[1])
+        second_area = max(0, second[2] - second[0]) * max(0, second[3] - second[1])
+        union = first_area + second_area - intersection
+        return intersection / union if union else 0.0
+
+    def process_vehicle(
+        self,
+        frame: np.ndarray,
+        frame_index: int,
+        vehicle_track_id: int,
+        class_name: str,
+        vehicle_bbox: List[int],
+        timestamp_sec: float,
+    ) -> List[Dict[str, Any]]:
+        """Return frame-level plate detections with stable IDs for a tracked vehicle."""
+        if class_name not in {"car", "motorcycle"} or not self.enabled:
+            return []
+
+        seen_idx = self._vehicle_seen_counts[vehicle_track_id]
+        self._vehicle_seen_counts[vehicle_track_id] += 1
+        if seen_idx % self.frame_interval != 0:
+            return []
+
+        vehicle_crop = crop_region(frame, vehicle_bbox, pad=0)
+        if vehicle_crop.size == 0:
+            return []
+
+        vehicle_x, vehicle_y = vehicle_bbox[:2]
+        detections = []
+        for detection in self.plate_detector.detect_plates(vehicle_crop):
+            x1, y1, x2, y2 = detection.bbox
+            bbox = [
+                vehicle_x + x1,
+                vehicle_y + y1,
+                vehicle_x + x2,
+                vehicle_y + y2,
+            ]
+            crop = crop_region(frame, bbox, pad=2)
+            if crop.size == 0:
+                continue
+            detections.append((bbox, crop, detection.confidence))
+
+        if not detections:
+            return []
+
+        active_tracks = [
+            track
+            for track in self._tracks.values()
+            if track.vehicle_track_id == vehicle_track_id
+            and frame_index - track.last_frame <= self.max_age_frames
+        ]
+        candidate_matches = sorted(
+            (
+                (self._iou(track.bbox, detection[0]), track.plate_id, index)
+                for track in active_tracks
+                for index, detection in enumerate(detections)
+            ),
+            reverse=True,
+        )
+        matched_tracks: Dict[int, int] = {}
+        used_plate_ids = set()
+        used_detection_indices = set()
+        for overlap, plate_id, detection_index in candidate_matches:
+            if (
+                overlap < self.match_iou_threshold
+                or plate_id in used_plate_ids
+                or detection_index in used_detection_indices
+            ):
+                continue
+            matched_tracks[detection_index] = plate_id
+            used_plate_ids.add(plate_id)
+            used_detection_indices.add(detection_index)
+
+        observations: List[Dict[str, Any]] = []
+        for index, (bbox, crop, confidence) in enumerate(detections):
+            plate_id = matched_tracks.get(index)
+            if plate_id is None:
+                plate_id = self._next_plate_id
+                self._next_plate_id += 1
+                self._tracks[plate_id] = _PlateTrack(
+                    plate_id=plate_id,
+                    vehicle_track_id=vehicle_track_id,
+                    bbox=bbox,
+                    last_frame=frame_index,
+                )
+            else:
+                track = self._tracks[plate_id]
+                track.bbox = bbox
+                track.last_frame = frame_index
+
+            crop_path: Optional[str] = None
+            if self.plates_dir is not None:
+                self.plates_dir.mkdir(parents=True, exist_ok=True)
+                crop_file = self.plates_dir / f"plate_{plate_id}_f{frame_index}.jpg"
+                if not cv2.imwrite(str(crop_file), crop):
+                    raise OSError(f"Could not save plate crop to '{crop_file}'.")
+                crop_path = str(crop_file)
+
+            observations.append(
+                {
+                    "plate_id": plate_id,
+                    "vehicle_track_id": vehicle_track_id,
+                    "vehicle_class": class_name,
+                    "frame": int(frame_index),
+                    "timestamp_sec": round(float(timestamp_sec), 3),
+                    "confidence": round(float(confidence), 4),
+                    "bbox": bbox,
+                    "crop_path": crop_path,
+                }
+            )
+        self.detections.extend(observations)
+        return observations
+
+
 class AnprProcessor:
     """Coordinates vehicle plate detection, preprocessing, OCR, crop saving, and voting."""
 
@@ -508,6 +738,8 @@ class AnprProcessor:
         blur_threshold: float = ANPR_BLUR_THRESHOLD,
         min_plate_confidence: float = ANPR_PLATE_CONFIDENCE,
         low_confidence_threshold: float = ANPR_LOW_CONFIDENCE_THRESHOLD,
+        automatic_enhancement: bool = PLATE_AUTO_ENHANCE_DEFAULT,
+        top_crops_per_track: int = PLATE_TOP_CROPS_PER_TRACK,
     ) -> None:
         self.plates_dir = Path(plates_dir) if plates_dir is not None else None
         self.plate_detector: PlateDetectorProtocol = plate_detector or YoloPlateDetector()
@@ -518,7 +750,14 @@ class AnprProcessor:
         self.min_crop_area = min_crop_area
         self.blur_threshold = blur_threshold
         self.min_plate_confidence = min_plate_confidence
+        self.automatic_enhancement = bool(automatic_enhancement)
+        self.top_crops_per_track = max(1, int(top_crops_per_track))
         self.aggregator = PlateVoteAggregator(low_confidence_threshold=low_confidence_threshold)
+        self.readings: List[PlateReadingRecord] = []
+        self.crop_records: List[Dict[str, Any]] = []
+        self.cache_paths: set[str] = set()
+        self._selected_crops: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
+        self._crop_hashes: Dict[int, List[Tuple[str, str]]] = defaultdict(list)
         self._vehicle_seen_counts: Dict[int, int] = defaultdict(int)
         self._track_centroids: Dict[int, Deque[Tuple[float, float]]] = defaultdict(lambda: deque(maxlen=10))
         self._track_areas: Dict[int, Deque[float]] = defaultdict(lambda: deque(maxlen=10))
@@ -532,6 +771,23 @@ class AnprProcessor:
             self._ocr_engine = create_ocr_engine(ANPR_OCR_ENGINE)
         return self._ocr_engine
 
+    def release_model(self) -> None:
+        """Release the plate detector model after processing."""
+        release = getattr(self.plate_detector, "release", None)
+        if callable(release):
+            release()
+
+    @staticmethod
+    def _perceptual_hash(image: np.ndarray) -> str:
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
+        small = cv2.resize(gray, (8, 8), interpolation=cv2.INTER_AREA).astype(np.float32)
+        mean = float(np.mean(small))
+        return "".join("1" if value >= mean else "0" for value in small.flatten())
+
+    @staticmethod
+    def _hash_distance(first: str, second: str) -> int:
+        return sum(a != b for a, b in zip(first, second))
+
     def process_vehicle(
         self,
         frame: np.ndarray,
@@ -541,11 +797,10 @@ class AnprProcessor:
         vehicle_bbox: List[int],
         timestamp_sec: float = 0.0,
     ) -> Tuple[Optional[Dict[str, Any]], Optional[PlateReadingRecord]]:
-        """Attempt plate detection + OCR on a tracked vehicle every Nth appearance."""
+        """Select useful plate crops and OCR original plus optional local variants."""
         if class_name not in ANPR_VEHICLE_CLASSES:
             return None, None
 
-        # Always update motion/scale history so front/rear view classification is accurate
         vx1, vy1, vx2, vy2 = vehicle_bbox
         self._track_centroids[track_id].append(((vx1 + vx2) / 2.0, (vy1 + vy2) / 2.0))
         self._track_areas[track_id].append(float(max(1, (vx2 - vx1) * (vy2 - vy1))))
@@ -563,24 +818,27 @@ class AnprProcessor:
         if veh_crop.size == 0:
             return best_so_far, None
 
-        plate_dets = self.plate_detector.detect_plates(veh_crop)
+        try:
+            plate_dets = self.plate_detector.detect_plates(veh_crop)
+        except Exception:
+            logger.exception(
+                "Plate detector failed for vehicle track #%s frame %s.",
+                track_id,
+                frame_index,
+            )
+            return best_so_far, None
         if not plate_dets:
             return best_so_far, None
 
-        # Rank detected plate candidates by clarity (size + blur + confidence) and skip unclear ones
         candidates: List[Tuple[PlateDetection, np.ndarray, Dict[str, float]]] = []
         for det in plate_dets:
             crop = crop_region(veh_crop, det.bbox, pad=3)
-            ok, _reason = is_crop_acceptable(
-                crop,
-                min_width=self.min_crop_width,
-                min_height=self.min_crop_height,
-                min_area=self.min_crop_area,
-                blur_threshold=self.blur_threshold,
-                det_confidence=det.confidence,
-                min_det_confidence=self.min_plate_confidence,
-            )
-            if not ok:
+            if (
+                crop.size == 0
+                or crop.shape[1] < 8
+                or crop.shape[0] < 6
+                or float(det.confidence) < self.min_plate_confidence
+            ):
                 continue
             metrics = compute_crop_clarity_score(crop, det_confidence=det.confidence)
             candidates.append((det, crop, metrics))
@@ -590,22 +848,31 @@ class AnprProcessor:
 
         candidates.sort(key=lambda item: item[2]["clarity_score"], reverse=True)
         top_plate, plate_crop, clarity_metrics = candidates[0]
-
-        preprocessed = preprocess_plate_crop(plate_crop)
-        try:
-            ocr_res: OcrResult = self._get_ocr().recognize(preprocessed)
-        except Exception as exc:
-            logger.warning("OCR failed for track #%s frame %s: %s", track_id, frame_index, exc)
+        crop_hash = self._perceptual_hash(plate_crop)
+        if any(
+            self._hash_distance(crop_hash, prior_hash) <= 5
+            for prior_hash, _prior_id in self._crop_hashes[track_id]
+        ):
             return best_so_far, None
 
-        cleaned_text, is_valid = postprocess_plate_text(ocr_res.text)
-        if not cleaned_text:
-            return best_so_far, None
+        crop_id = hashlib.sha256(
+            f"{track_id}:{frame_index}".encode("ascii") + plate_crop.tobytes()
+        ).hexdigest()[:24]
+        selected = self._selected_crops[track_id]
+        if len(selected) >= self.top_crops_per_track:
+            weakest = min(selected, key=lambda row: row["quality_score"])
+            if float(clarity_metrics["clarity_score"]) <= float(weakest["quality_score"]):
+                return best_so_far, None
+            selected.remove(weakest)
+            self.aggregator.remove_crop(track_id, weakest["crop_id"])
+            self.readings = [r for r in self.readings if r.crop_id != weakest["crop_id"]]
+            self.crop_records = [r for r in self.crop_records if r.get("crop_id") != weakest["crop_id"]]
+            Path(weakest["original_path"]).unlink(missing_ok=True)
+            self._crop_hashes[track_id] = [
+                (value, cid) for value, cid in self._crop_hashes[track_id]
+                if cid != weakest["crop_id"]
+            ]
 
-        combined_conf = round(
-            max(0.0, min(1.0, float(ocr_res.confidence) * 0.8 + float(top_plate.confidence) * 0.2)),
-            4,
-        )
         plate_view = classify_plate_view(
             self._track_centroids[track_id],
             self._track_areas[track_id],
@@ -613,30 +880,108 @@ class AnprProcessor:
         )
         ts_val = round(float(timestamp_sec), 3)
 
-        saved_crop_path: Optional[str] = None
-        if self.plates_dir is not None:
-            self.plates_dir.mkdir(parents=True, exist_ok=True)
-            crop_file = self.plates_dir / (
-                f"track_{track_id}_{plate_view}_t{ts_val:07.3f}s_f{frame_index}.jpg"
-            )
-            cv2.imwrite(str(crop_file), plate_crop)
-            saved_crop_path = str(crop_file)
+        if self.plates_dir is None:
+            return best_so_far, None
+        original_dir = self.plates_dir / "original"
+        original_dir.mkdir(parents=True, exist_ok=True)
+        original_path = original_dir / f"track_{track_id}_f{frame_index}.jpg"
+        if not cv2.imwrite(str(original_path), plate_crop):
+            logger.error("Could not save original plate crop for track #%s frame %s.", track_id, frame_index)
+            return best_so_far, None
 
-        record = PlateReadingRecord(
-            track_id=track_id,
-            frame=frame_index,
-            raw_text=ocr_res.text,
-            cleaned_text=cleaned_text,
-            confidence=combined_conf,
-            crop_path=saved_crop_path,
-            is_valid_format=is_valid,
-            timestamp_sec=ts_val,
-            plate_view=plate_view,
-            det_confidence=float(top_plate.confidence),
-            sharpness=float(clarity_metrics["sharpness"]),
-            crop_width=int(clarity_metrics["crop_width"]),
-            crop_height=int(clarity_metrics["crop_height"]),
-            clarity_score=float(clarity_metrics["clarity_score"]),
+        selected.append(
+            {
+                "crop_id": crop_id,
+                "frame": frame_index,
+                "quality_score": float(clarity_metrics["clarity_score"]),
+                "original_path": str(original_path),
+            }
         )
-        self.aggregator.add_reading(record)
-        return self.aggregator.get_best_plate(track_id), record
+        self._crop_hashes[track_id].append((crop_hash, crop_id))
+        crop_metrics = plate_quality_metrics(plate_crop)
+        try:
+            variants = enhancement_candidates(
+                plate_crop,
+                enabled=self.automatic_enhancement,
+                original_path=str(original_path),
+            )
+        except Exception:
+            logger.exception("Enhancement failed for plate crop %s; using original only.", crop_id)
+            variants = [
+                {
+                    "variant": "original",
+                    "image": plate_crop,
+                    "path": str(original_path),
+                    "operations": [],
+                    "metrics": crop_metrics,
+                }
+            ]
+
+        enhanced_paths: Dict[str, str] = {}
+        self.crop_records.append(
+            {
+                "crop_id": crop_id,
+                "track_id": track_id,
+                "frame": frame_index,
+                "timestamp_sec": ts_val,
+                "original_path": str(original_path),
+                "enhanced_paths": enhanced_paths,
+                "quality_metrics": crop_metrics,
+                "detector_confidence": float(top_plate.confidence),
+                "crop_hash": crop_hash,
+            }
+        )
+        first_record: Optional[PlateReadingRecord] = None
+        for variant in variants:
+            variant_name = str(variant["variant"])
+            enhanced_path = variant.get("path") if variant_name != "original" else None
+            if enhanced_path:
+                enhanced_paths[variant_name] = str(enhanced_path)
+                self.cache_paths.add(str(enhanced_path))
+            try:
+                ocr_res: OcrResult = self._get_ocr().recognize(
+                    preprocess_plate_crop(variant["image"])
+                )
+            except Exception:
+                logger.exception(
+                    "OCR failed for track #%s frame %s variant %s.",
+                    track_id,
+                    frame_index,
+                    variant_name,
+                )
+                continue
+            cleaned_text, is_valid = postprocess_plate_text(ocr_res.text)
+            if not cleaned_text:
+                continue
+            raw_cleaned = clean_plate_text(ocr_res.text)
+            combined_conf = round(
+                max(0.0, min(1.0, float(ocr_res.confidence) * 0.8 + float(top_plate.confidence) * 0.2)),
+                4,
+            )
+            record = PlateReadingRecord(
+                track_id=track_id,
+                frame=frame_index,
+                raw_text=ocr_res.text,
+                cleaned_text=cleaned_text,
+                confidence=combined_conf,
+                crop_path=str(original_path),
+                is_valid_format=is_valid,
+                timestamp_sec=ts_val,
+                plate_view=plate_view,
+                det_confidence=float(top_plate.confidence),
+                sharpness=float(clarity_metrics["sharpness"]),
+                crop_width=int(clarity_metrics["crop_width"]),
+                crop_height=int(clarity_metrics["crop_height"]),
+                clarity_score=float(clarity_metrics["clarity_score"]),
+                variant=variant_name,
+                normalized=(raw_cleaned != cleaned_text),
+                crop_id=crop_id,
+                original_crop_path=str(original_path),
+                enhanced_crop_path=str(enhanced_path) if enhanced_path else None,
+            )
+            self.aggregator.add_reading(record)
+            self.readings.append(record)
+            if first_record is None:
+                first_record = record
+
+        return self.aggregator.get_best_plate(track_id), first_record

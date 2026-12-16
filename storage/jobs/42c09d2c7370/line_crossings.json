@@ -1,0 +1,37 @@
+{
+  "line": {
+    "x1": 221.1,
+    "y1": 304.8,
+    "x2": 829.2,
+    "y2": 376.0
+  },
+  "total_in": 3,
+  "total_out": 0,
+  "net": 3,
+  "by_class": {
+    "car": {
+      "in": 3,
+      "out": 0
+    }
+  },
+  "events": [
+    {
+      "track_id": 229,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1104
+    },
+    {
+      "track_id": 232,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1108
+    },
+    {
+      "track_id": 297,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 1336
+    }
+  ]
+}

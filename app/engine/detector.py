@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 import os
 from typing import List
 
@@ -18,6 +19,8 @@ from app.config import (
     TARGET_CLASSES,
     TARGET_CLASS_IDS,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -44,7 +47,9 @@ class ObjectTracker:
     ) -> None:
         if "bytetrack" in tracker_cfg.lower():
             raise ValueError("ByteTrack is disabled; BoT-SORT (botsort.yaml) must be used.")
-        if not torch.cuda.is_available():
+        self.device = 0 if torch.cuda.is_available() else "cpu"
+        logger.info("YOLO object detector using %s.", "CUDA GPU" if self.device == 0 else "CPU")
+        if self.device == "cpu":
             torch.set_num_threads(min(2, os.cpu_count() or 2))
         self.model = YOLO(model_name)
         self.tracker_cfg = tracker_cfg
@@ -60,6 +65,7 @@ class ObjectTracker:
             classes=TARGET_CLASS_IDS,
             conf=self.conf,
             imgsz=self.imgsz,
+            device=self.device,
             verbose=False,
         )
 

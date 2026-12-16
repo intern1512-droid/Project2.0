@@ -44,6 +44,7 @@ def load_tracking_json(json_path: Path | str) -> Dict[str, Any]:
     data.setdefault("objects", [])
     data.setdefault("frames", [])
     data.setdefault("plate_readings", [])
+    data.setdefault("plate_detections", [])
     return data
 
 
