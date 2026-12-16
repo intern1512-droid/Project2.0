@@ -1,0 +1,25 @@
+{
+  "line": {
+    "x1": 534.2,
+    "y1": 394.9,
+    "x2": 473.9,
+    "y2": 397.6
+  },
+  "total_in": 1,
+  "total_out": 0,
+  "net": 1,
+  "by_class": {
+    "car": {
+      "in": 1,
+      "out": 0
+    }
+  },
+  "events": [
+    {
+      "track_id": 1,
+      "class_name": "car",
+      "direction": "IN",
+      "frame_index": 196
+    }
+  ]
+}

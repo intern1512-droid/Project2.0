@@ -1,0 +1,29 @@
+{
+  "job_id": "1be1666abc17",
+  "filename": "WhatsApp_Video_2026-12-15_at_4.19.37_PM__1_.mp4",
+  "file_size_bytes": 4078702,
+  "duration_seconds": 18.7,
+  "fps": 30.0,
+  "frame_count": 561,
+  "width": 848,
+  "height": 472,
+  "original_width": 848,
+  "original_height": 472,
+  "status": "failed",
+  "progress": 90.0,
+  "progress_message": "Analysis failed.",
+  "error": "'AnprProcessor' object has no attribute 'release_model'",
+  "frame_skip": 2,
+  "conf": 0.25,
+  "video_info": null,
+  "summary": null,
+  "file_paths": {
+    "input_video": "C:\\Users\\samik\\Project2.0\\storage\\uploads\\1be1666abc17_WhatsApp_Video_2026-12-15_at_4.19.37_PM__1_.mp4",
+    "tracking_json": null,
+    "annotated_video": null
+  },
+  "created_at": "2026-12-16T11:25:15.918583+05:30",
+  "updated_at": "2026-12-16T05:56:48.446866+00:00",
+  "started_at": "2026-12-16T11:25:18.392713+05:30",
+  "completed_at": "2026-12-16T05:56:48.446837+00:00"
+}

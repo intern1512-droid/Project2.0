@@ -1,0 +1,37 @@
+{
+  "objects": [
+    {
+      "track_id": 10,
+      "vehicle_identity": "Vehicle 10",
+      "registration_number": null,
+      "class_name": "car",
+      "category": "vehicles",
+      "first_frame": 220,
+      "last_frame": 220,
+      "frame_count": 1,
+      "first_seen_sec": 18.333,
+      "last_seen_sec": 18.333,
+      "time_on_screen_sec": 0.0,
+      "avg_confidence": 0.8842,
+      "displacement_px": 0.0,
+      "path_length_px": 0.0,
+      "displacement_unit": "pixels",
+      "dominant_direction": "Stationary",
+      "trajectory": [
+        [
+          73,
+          170
+        ]
+      ],
+      "plate_text": null,
+      "plate_confidence": null,
+      "registration_confidence": null,
+      "plate_image_path": null,
+      "plate_uncertain": false,
+      "plate_valid_format": false,
+      "plate_reading_count": 0
+    }
+  ],
+  "plate_readings": [],
+  "plate_detections": []
+}

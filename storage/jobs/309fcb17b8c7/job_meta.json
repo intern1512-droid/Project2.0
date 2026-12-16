@@ -1,0 +1,57 @@
+{
+  "job_id": "309fcb17b8c7",
+  "filename": "next2.mp4",
+  "file_size_bytes": 2800,
+  "duration_seconds": 0.6,
+  "fps": 10.0,
+  "frame_count": 6,
+  "width": 320,
+  "height": 240,
+  "original_width": 320,
+  "original_height": 240,
+  "status": "cancelled",
+  "progress": 1.0,
+  "progress_message": "Cancelled by user.",
+  "error": null,
+  "automatic_enhancement": true,
+  "frame_skip": 1,
+  "conf": 0.25,
+  "video_info": null,
+  "summary": null,
+  "quality_report": {
+    "sample_count": 2,
+    "sample_fps": 2.0,
+    "resolution": {
+      "width": 320,
+      "height": 240
+    },
+    "overall_score": 80.0,
+    "problem_frame_percentages": {
+      "blur": 0.0,
+      "low_light": 100.0,
+      "overexposure": 0.0,
+      "noise": 0.0,
+      "motion_blur": 0.0
+    },
+    "issues": [
+      "low light"
+    ],
+    "recommendation": "Low-light video; adaptive crop enhancement recommended.",
+    "thresholds": {
+      "blur_laplacian_variance": 80.0,
+      "brightness_mean": 65.0,
+      "overexposed_fraction": 0.12,
+      "noise_mad": 14.0,
+      "motion_directional_ratio": 5.0
+    }
+  },
+  "file_paths": {
+    "input_video": "C:\\Users\\samik\\Project2.0\\storage\\uploads\\309fcb17b8c7_next2.mp4",
+    "annotated_video": null,
+    "tracking_json": null
+  },
+  "created_at": "2026-12-16T06:52:37.871881+00:00",
+  "updated_at": "2026-12-16T06:52:37.911091+00:00",
+  "started_at": "2026-12-16T06:52:37.884621+00:00",
+  "completed_at": "2026-12-16T06:52:37.911053+00:00"
+}

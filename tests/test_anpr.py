@@ -20,6 +20,7 @@ from app.db.postgres import JobRepository
 from app.engine.anpr import (
     AnprProcessor,
     PlateDetection,
+    PlateDetectionTracker,
     PlateReadingRecord,
     PlateVoteAggregator,
     classify_plate_view,
@@ -104,7 +105,7 @@ class _MockObjectTracker:
 
 
 class _AnprPgCursor:
-    """Lightweight SQL cursor simulator supporting tracked_objects and plate_readings."""
+    """Lightweight SQL cursor simulator supporting tracked objects and plate records."""
 
     def __init__(self, store: Dict[str, Any]) -> None:
         self._store = store
@@ -128,6 +129,9 @@ class _AnprPgCursor:
         elif norm.startswith("DELETE FROM PLATE_READINGS WHERE JOB_ID"):
             jid = params[0]
             self._store["readings"] = [r for r in self._store["readings"] if r["job_id"] != jid]
+        elif norm.startswith("DELETE FROM PLATE_DETECTIONS WHERE JOB_ID"):
+            jid = params[0]
+            self._store["detections"] = [r for r in self._store["detections"] if r["job_id"] != jid]
         elif norm.startswith("DELETE FROM TRACKED_OBJECTS WHERE JOB_ID"):
             jid = params[0]
             self._store["objects"] = [o for o in self._store["objects"] if o["job_id"] != jid]
@@ -180,6 +184,20 @@ class _AnprPgCursor:
                     "crop_path": params[10],
                 }
             )
+        elif norm.startswith("INSERT INTO PLATE_DETECTIONS"):
+            self._store["detections"].append(
+                {
+                    "job_id": params[0],
+                    "plate_id": params[1],
+                    "vehicle_track_id": params[2],
+                    "vehicle_class": params[3],
+                    "frame": params[4],
+                    "timestamp_sec": params[5],
+                    "confidence": params[6],
+                    "bbox": params[7],
+                    "crop_path": params[8],
+                }
+            )
         elif "FROM TRACKED_OBJECTS" in norm:
             jid = params[0]
             self._result = [dict(o) for o in self._store["objects"] if o["job_id"] == jid]
@@ -198,6 +216,15 @@ class _AnprPgCursor:
                 item["track_id"] = row_tid
                 rows.append(item)
             self._result = rows
+        elif "FROM PLATE_DETECTIONS" in norm:
+            jid = params[0]
+            plate_id = params[1] if len(params) > 1 else None
+            self._result = [
+                dict(row)
+                for row in self._store["detections"]
+                if row["job_id"] == jid
+                and (plate_id is None or row["plate_id"] == plate_id)
+            ]
 
     def fetchone(self) -> Optional[Dict[str, Any]]:
         return self._result[0] if self._result else None
@@ -293,6 +320,16 @@ class AnprTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             create_ocr_engine("tesseract")
 
+    def test_anpr_processor_releases_plate_detector(self) -> None:
+        detector = _MockPlateDetector()
+        released = []
+        detector.release = lambda: released.append(True)
+        processor = AnprProcessor(plate_detector=detector)
+
+        processor.release_model()
+
+        self.assertEqual(released, [True])
+
     def test_multiframe_voting_and_uncertain_flag(self) -> None:
         agg = PlateVoteAggregator(low_confidence_threshold=0.60)
         agg.add_reading(PlateReadingRecord(1, 0, "MH12AB1235", "MH12AB1235", 0.95, "c0.jpg", True))
@@ -323,29 +360,16 @@ class AnprTests(unittest.TestCase):
             # Draw sharp vehicle + plate region with crisp text
             cv2.rectangle(frame, (40 + dx, 60), (240 + dx, 200), (30, 30, 30), 2)
             cv2.rectangle(frame, (80 + dx, 138), (200 + dx, 180), (250, 250, 250), -1)
-            cv2.putText(
-                frame,
-                "MH12AB1234",
-                (85 + dx, 168),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.5,
-                (0, 0, 0),
-                2,
-            )
+            for char_index in range(6):
+                left = 87 + dx + char_index * 16
+                cv2.rectangle(frame, (left, 148), (left + 6, 169), (0, 0, 0), -1)
             writer.write(frame)
         writer.release()
 
-        ocr = _SequenceOcrEngine(
-            [
-                OcrResult("MH 12 AB 1234", 0.88),
-                OcrResult("MHI2AB1234", 0.84),
-            ]
-        )
-        anpr = AnprProcessor(
+        plate_tracker = PlateDetectionTracker(
+            plates_dir=self.temp_dir / "plates",
             plate_detector=_MockPlateDetector(available=True),
-            ocr_engine=ocr,
             frame_interval=3,
-            blur_threshold=5.0,
         )
         out_dir = self.temp_dir / "out"
         result = process_video(
@@ -353,28 +377,75 @@ class AnprTests(unittest.TestCase):
             output_dir=out_dir,
             output_prefix="veh_test",
             frame_skip=1,
-            anpr_processor=anpr,
+            plate_processor=plate_tracker,
             tracker=_MockObjectTracker(),
         )
 
-        # 6 frames with frame_interval=3 -> OCR called at frame 0 and frame 3 (2 calls, not 6)
-        self.assertEqual(ocr.calls, 2)
+        # Plate inference uses the existing frames and is throttled to every third vehicle frame.
         self.assertTrue(Path(result["annotated_video_path"]).exists())
         self.assertTrue(Path(result["tracking_json_path"]).exists())
 
         objs = {o["track_id"]: o for o in result["objects"]}
-        self.assertEqual(objs[1]["plate_text"], "MH12AB1234")
-        self.assertIsNotNone(objs[1]["plate_confidence"])
-        self.assertFalse(objs[1]["plate_uncertain"])
-        self.assertTrue(Path(objs[1]["plate_image_path"]).exists())
-        # Timestamp is embedded in saved plate crop filename and reading records
-        self.assertIn("_t", Path(objs[1]["plate_image_path"]).name)
-        self.assertIn("s_f", Path(objs[1]["plate_image_path"]).name)
-        self.assertIsNotNone(objs[1]["plate_timestamp_sec"])
-        self.assertIsNone(objs[2]["plate_text"])  # person does not get plate OCR
-        self.assertEqual(len(result["plate_readings"]), 2)
-        self.assertIn("timestamp_sec", result["plate_readings"][0])
-        self.assertIn("clarity_score", result["plate_readings"][0])
+        self.assertNotIn("plate_text", objs[1])
+        self.assertNotIn("plate_text", objs[2])
+        self.assertEqual(result["plate_readings"], [])
+        self.assertEqual(result["summary"]["plates_detected_count"], 1)
+        self.assertEqual(len(result["plate_detections"]), 2)
+        self.assertEqual(
+            [row["frame"] for row in result["plate_detections"]],
+            [0, 3],
+        )
+        self.assertEqual(
+            {row["plate_id"] for row in result["plate_detections"]},
+            {1},
+        )
+        self.assertEqual(
+            {row["vehicle_track_id"] for row in result["plate_detections"]},
+            {1},
+        )
+        for row in result["plate_detections"]:
+            self.assertTrue(Path(row["crop_path"]).is_file())
+            self.assertGreater(row["confidence"], 0.0)
+
+    def test_pipeline_completes_with_anpr_processor(self) -> None:
+        vid_path = self.temp_dir / "anpr_release.mp4"
+        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+        writer = cv2.VideoWriter(str(vid_path), fourcc, 10.0, (400, 260))
+        assert writer.isOpened()
+        for _ in range(3):
+            writer.write(np.full((260, 400, 3), 180, dtype=np.uint8))
+        writer.release()
+
+        result = process_video(
+            input_path=vid_path,
+            output_dir=self.temp_dir / "anpr_release_out",
+            output_prefix="anpr_release",
+            plate_processor=AnprProcessor(
+                plates_dir=self.temp_dir / "anpr_release_plates",
+                plate_detector=_MockPlateDetector(available=False),
+            ),
+            tracker=_MockObjectTracker(),
+        )
+
+        self.assertTrue(Path(result["annotated_video_path"]).is_file())
+        self.assertTrue(Path(result["tracking_json_path"]).is_file())
+
+    def test_plate_ids_are_independent_for_car_and_motorcycle_tracks(self) -> None:
+        processor = PlateDetectionTracker(
+            plate_detector=_MockPlateDetector(available=True),
+            frame_interval=1,
+        )
+        frame = np.full((120, 180, 3), 180, dtype=np.uint8)
+        bbox = [10, 10, 150, 100]
+
+        car = processor.process_vehicle(frame, 0, 1, "car", bbox, 0.0)
+        motorcycle = processor.process_vehicle(frame, 0, 2, "motorcycle", bbox, 0.0)
+        person = processor.process_vehicle(frame, 0, 3, "person", bbox, 0.0)
+
+        self.assertEqual(car[0]["plate_id"], 1)
+        self.assertEqual(motorcycle[0]["plate_id"], 2)
+        self.assertEqual(person, [])
+        self.assertEqual(processor.unique_plate_count, 2)
 
     def test_clarity_selection_timestamps_and_front_rear_views(self) -> None:
         # 1. Clarity score favors larger, sharper, higher-confidence crops
@@ -457,7 +528,14 @@ class AnprTests(unittest.TestCase):
         self.assertAlmostEqual(best["rear_plate"]["timestamp_sec"], 4.5)
 
     def test_postgres_anpr_tables_and_api_exports_ui(self) -> None:
-        pg_state: Dict[str, Any] = {"objects": [], "readings": [], "obj_seq": 0, "read_seq": 0, "ddl": False}
+        pg_state: Dict[str, Any] = {
+            "objects": [],
+            "readings": [],
+            "detections": [],
+            "obj_seq": 0,
+            "read_seq": 0,
+            "ddl": False,
+        }
         repo = JobRepository(conn_factory=lambda: _AnprPgConnection(pg_state))
 
         job_id = "anprjob00001"
@@ -555,6 +633,28 @@ class AnprTests(unittest.TestCase):
                 "crop_path": None,
             },
         ]
+        plate_detections = [
+            {
+                "plate_id": 1,
+                "vehicle_track_id": 1,
+                "vehicle_class": "car",
+                "frame": 0,
+                "timestamp_sec": 0.0,
+                "confidence": 0.92,
+                "bbox": [80, 138, 200, 180],
+                "crop_path": str(crop_path),
+            },
+            {
+                "plate_id": 1,
+                "vehicle_track_id": 1,
+                "vehicle_class": "car",
+                "frame": 3,
+                "timestamp_sec": 0.3,
+                "confidence": 0.88,
+                "bbox": [84, 138, 204, 180],
+                "crop_path": str(crop_path),
+            },
+        ]
         tracking_payload = {
             "video_info": {
                 "filename": "anpr_demo.mp4",
@@ -580,23 +680,33 @@ class AnprTests(unittest.TestCase):
             },
             "objects": objects,
             "plate_readings": plate_readings,
+            "plate_detections": plate_detections,
             "frames": [{"frame_index": 0, "timestamp_sec": 0.0, "objects": []}],
         }
         tracking_json.write_text(json.dumps(tracking_payload), encoding="utf-8")
 
         # Verify DB persistence for tracked_objects and plate_readings
-        saved_ok, db_err = repo.save_tracking_anpr_data(job_id, objects, plate_readings)
+        saved_ok, db_err = repo.save_tracking_anpr_data(
+            job_id,
+            objects,
+            plate_readings,
+            plate_detections=plate_detections,
+        )
         self.assertTrue(saved_ok)
         self.assertIsNone(db_err)
         self.assertTrue(pg_state["ddl"])
         self.assertEqual(len(pg_state["objects"]), 2)
         self.assertEqual(len(pg_state["readings"]), 2)
+        self.assertEqual(len(pg_state["detections"]), 2)
 
         db_objs, _ = repo.list_tracked_objects(job_id)
         self.assertEqual(db_objs[0]["plate_text"], "MH12AB1234")
         db_reads, _ = repo.list_plate_readings(job_id, track_id=1)
         self.assertEqual(len(db_reads), 1)
         self.assertEqual(db_reads[0]["cleaned_text"], "MH12AB1234")
+        db_detections, _ = repo.list_plate_detections(job_id, plate_id=1)
+        self.assertEqual([row["frame"] for row in db_detections], [0, 3])
+        self.assertEqual({row["vehicle_track_id"] for row in db_detections}, {1})
 
         # Offline fallback test
         offline_repo = JobRepository(conn_factory=_broken_pg_factory)
@@ -652,6 +762,11 @@ class AnprTests(unittest.TestCase):
         self.assertEqual(front_res.status_code, 200)
         rear_res = client.get(f"/api/results/{job_id}/plate-image/1?view=rear")
         self.assertEqual(rear_res.status_code, 200)
+        detector_crop = client.get(
+            f"/api/results/{job_id}/plate-detections/1/crop"
+        )
+        self.assertEqual(detector_crop.status_code, 200)
+        self.assertEqual(detector_crop.headers["content-type"], "image/jpeg")
         self.assertEqual(
             rdata["vehicles"][0]["front_plate"]["plate_image_url"],
             f"/api/results/{job_id}/plate-image/1?view=front",
@@ -671,6 +786,10 @@ class AnprTests(unittest.TestCase):
         self.assertEqual(pl_res.status_code, 200)
         self.assertEqual(len(pl_res.json()["vehicles"]), 2)
         self.assertEqual(len(pl_res.json()["plate_readings"]), 2)
+        self.assertEqual(len(pl_res.json()["plate_detections"]), 2)
+        self.assertTrue(pl_res.json()["plate_detections"][0]["crop_url"].endswith("/crop"))
+        analytics_res = client.get(f"/api/analytics/{job_id}")
+        self.assertEqual(len(analytics_res.json()["plate_detections"]), 2)
 
         # CSV report includes plate column & values
         csv_res = client.get(f"/api/analytics/{job_id}/report.csv")
@@ -697,11 +816,14 @@ class AnprTests(unittest.TestCase):
         # UI contains Vehicles & Plates table, plate search, CSV/JSON links, uncertain badge
         html = client.get("/").text
         self.assertIn("Vehicles &amp; Plates", html)
+        self.assertIn("Number Plate Detection", html)
         self.assertIn("plateSearchInput", html)
+        self.assertIn("plateDetectionSearchInput", html)
         self.assertIn("downloadCsvBtn", html)
         self.assertIn("downloadJsonBtn", html)
         app_js = client.get("/static/app.js").text
         self.assertIn("badge-uncertain", app_js)
         self.assertIn("renderVehiclesPlatesTable", app_js)
+        self.assertIn("renderPlateDetectionTable", app_js)
         self.assertIn("front_plate", app_js)
         self.assertIn("rear_plate", app_js)

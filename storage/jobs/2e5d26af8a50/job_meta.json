@@ -1,0 +1,149 @@
+{
+  "job_id": "2e5d26af8a50",
+  "filename": "vecteezy_car-and-truck-traffic-on-the-highway-in-europe-poland_7957364.mp4",
+  "file_size_bytes": 14604134,
+  "duration_seconds": 12.875,
+  "fps": 24.0,
+  "frame_count": 309,
+  "width": 960,
+  "height": 540,
+  "original_width": 2560,
+  "original_height": 1440,
+  "status": "completed",
+  "progress": 100.0,
+  "progress_message": "Analysis complete.",
+  "error": null,
+  "automatic_enhancement": true,
+  "frame_skip": 2,
+  "conf": 0.25,
+  "video_info": {
+    "filename": "2e5d26af8a50_vecteezy_car-and-truck-traffic-on-the-highway-in-europe-poland_7957364.mp4",
+    "fps": 24.0,
+    "output_fps": 12.0,
+    "width": 960,
+    "height": 540,
+    "original_width": 2560,
+    "original_height": 1440,
+    "duration_seconds": 12.875,
+    "frame_count": 309,
+    "processed_frames": 154,
+    "frame_skip": 2,
+    "processing_time_seconds": 81.551,
+    "processing_fps": 1.89
+  },
+  "summary": {
+    "total_unique_objects": 41,
+    "category_counts": {
+      "humans": 0,
+      "vehicles": 41,
+      "animals": 0
+    },
+    "class_counts": {
+      "person": 0,
+      "bicycle": 0,
+      "car": 18,
+      "motorcycle": 0,
+      "bus": 12,
+      "truck": 11,
+      "bird": 0,
+      "cat": 0,
+      "dog": 0,
+      "horse": 0,
+      "sheep": 0,
+      "cow": 0
+    },
+    "detected_classes": {
+      "bus": 12,
+      "car": 18,
+      "truck": 11
+    },
+    "track_ids_by_class": {
+      "bus": [
+        25,
+        33,
+        40,
+        47,
+        56,
+        79,
+        97,
+        116,
+        138,
+        144,
+        148,
+        153
+      ],
+      "car": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        18,
+        24,
+        36,
+        50,
+        78,
+        81,
+        82,
+        86,
+        89,
+        90,
+        132,
+        149
+      ],
+      "truck": [
+        1,
+        7,
+        9,
+        11,
+        12,
+        19,
+        48,
+        74,
+        87,
+        88,
+        158
+      ]
+    },
+    "has_detections": true,
+    "anpr_enabled": true,
+    "plate_detection_enabled": true,
+    "plates_detected_count": 9,
+    "message": "Tracking completed successfully."
+  },
+  "quality_report": {
+    "issues": [],
+    "resolution": {
+      "width": 2560,
+      "height": 1440
+    },
+    "sample_fps": 2.0,
+    "thresholds": {
+      "noise_mad": 14.0,
+      "brightness_mean": 65.0,
+      "overexposed_fraction": 0.12,
+      "blur_laplacian_variance": 80.0,
+      "motion_directional_ratio": 5.0
+    },
+    "sample_count": 26,
+    "overall_score": 100.0,
+    "recommendation": "Video quality looks adequate; keep original crops for OCR.",
+    "problem_frame_percentages": {
+      "blur": 0.0,
+      "noise": 0.0,
+      "low_light": 0.0,
+      "motion_blur": 0.0,
+      "overexposure": 0.0
+    }
+  },
+  "file_paths": {
+    "input_video": "C:\\Users\\samik\\Project2.0\\storage\\uploads\\2e5d26af8a50_vecteezy_car-and-truck-traffic-on-the-highway-in-europe-poland_7957364.mp4",
+    "annotated_video": "C:\\Users\\samik\\Project2.0\\storage\\jobs\\2e5d26af8a50\\2e5d26af8a50_annotated.mp4",
+    "tracking_json": "C:\\Users\\samik\\Project2.0\\storage\\jobs\\2e5d26af8a50\\2e5d26af8a50_tracking.json"
+  },
+  "created_at": "2026-12-16T13:02:44.103047+05:30",
+  "updated_at": "2026-12-16T07:34:11.440990+00:00",
+  "started_at": "2026-12-16T13:02:48.501079+05:30",
+  "completed_at": "2026-12-16T07:34:11.440969+00:00"
+}

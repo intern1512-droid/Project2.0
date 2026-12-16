@@ -1,0 +1,168 @@
+{
+  "job_id": "83d9cca0929d",
+  "filename": "14867812_1080_1920_60fps.mp4",
+  "file_size_bytes": 24147781,
+  "duration_seconds": 24.024,
+  "fps": 59.94,
+  "frame_count": 1440,
+  "width": 960,
+  "height": 1706,
+  "original_width": 1080,
+  "original_height": 1920,
+  "status": "completed",
+  "progress": 100.0,
+  "progress_message": "Analysis complete.",
+  "error": null,
+  "automatic_enhancement": true,
+  "frame_skip": 2,
+  "conf": 0.25,
+  "video_info": {
+    "filename": "83d9cca0929d_14867812_1080_1920_60fps.mp4",
+    "fps": 59.94,
+    "output_fps": 29.97,
+    "width": 960,
+    "height": 1706,
+    "original_width": 1080,
+    "original_height": 1920,
+    "duration_seconds": 24.024,
+    "frame_count": 1440,
+    "processed_frames": 720,
+    "frame_skip": 2,
+    "processing_time_seconds": 295.775,
+    "processing_fps": 2.43
+  },
+  "summary": {
+    "total_unique_objects": 55,
+    "category_counts": {
+      "humans": 1,
+      "vehicles": 54,
+      "animals": 0
+    },
+    "class_counts": {
+      "person": 1,
+      "bicycle": 0,
+      "car": 34,
+      "motorcycle": 0,
+      "bus": 11,
+      "truck": 9,
+      "bird": 0,
+      "cat": 0,
+      "dog": 0,
+      "horse": 0,
+      "sheep": 0,
+      "cow": 0
+    },
+    "detected_classes": {
+      "bus": 11,
+      "car": 34,
+      "person": 1,
+      "truck": 9
+    },
+    "track_ids_by_class": {
+      "bus": [
+        2,
+        3,
+        21,
+        22,
+        33,
+        39,
+        41,
+        192,
+        290,
+        312,
+        323
+      ],
+      "car": [
+        1,
+        4,
+        5,
+        6,
+        8,
+        9,
+        11,
+        32,
+        42,
+        62,
+        69,
+        74,
+        86,
+        91,
+        96,
+        99,
+        108,
+        132,
+        133,
+        164,
+        165,
+        168,
+        177,
+        189,
+        198,
+        216,
+        222,
+        229,
+        232,
+        274,
+        292,
+        297,
+        302,
+        332
+      ],
+      "person": [
+        34
+      ],
+      "truck": [
+        7,
+        15,
+        24,
+        113,
+        181,
+        223,
+        236,
+        246,
+        319
+      ]
+    },
+    "has_detections": true,
+    "anpr_enabled": true,
+    "plate_detection_enabled": true,
+    "plates_detected_count": 1,
+    "message": "Tracking completed successfully."
+  },
+  "quality_report": {
+    "issues": [
+      "blur"
+    ],
+    "resolution": {
+      "width": 1080,
+      "height": 1920
+    },
+    "sample_fps": 2.0,
+    "thresholds": {
+      "noise_mad": 14.0,
+      "brightness_mean": 65.0,
+      "overexposed_fraction": 0.12,
+      "blur_laplacian_variance": 80.0,
+      "motion_directional_ratio": 5.0
+    },
+    "sample_count": 48,
+    "overall_score": 70.0,
+    "recommendation": "Blurry video; enhancement may help, but verify original crops.",
+    "problem_frame_percentages": {
+      "blur": 100.0,
+      "noise": 0.0,
+      "low_light": 0.0,
+      "motion_blur": 0.0,
+      "overexposure": 0.0
+    }
+  },
+  "file_paths": {
+    "input_video": "C:\\Users\\samik\\Project2.0\\storage\\uploads\\83d9cca0929d_14867812_1080_1920_60fps.mp4",
+    "annotated_video": "C:\\Users\\samik\\Project2.0\\storage\\jobs\\83d9cca0929d\\83d9cca0929d_annotated.mp4",
+    "tracking_json": "C:\\Users\\samik\\Project2.0\\storage\\jobs\\83d9cca0929d\\83d9cca0929d_tracking.json"
+  },
+  "created_at": "2026-12-16T12:33:16.347766+05:30",
+  "updated_at": "2026-12-16T07:08:21.599024+00:00",
+  "started_at": "2026-12-16T12:33:20.267301+05:30",
+  "completed_at": "2026-12-16T07:08:21.598985+00:00"
+}

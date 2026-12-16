@@ -9,6 +9,7 @@
     isStarting: false,
     uploadController: null,
     analyticsData: null,
+    recoveryData: null,
     snapshotImage: null,
     linePoints: [],
     savedLineResult: null,
@@ -232,6 +233,12 @@
         data.original_width !== data.width
           ? `${data.original_width}×${data.original_height} (resized to ${data.width}×${data.height})`
           : `${data.width}×${data.height}`;
+      if ($("automaticEnhancementToggle")) {
+        $("automaticEnhancementToggle").checked = Boolean(
+          data.automatic_enhancement_default
+        );
+      }
+      renderUploadQualityReport(data.quality_report || {});
 
       $("metadataPanel").classList.remove("hidden");
     } catch (err) {
@@ -256,12 +263,13 @@
     }
   }
 
-  function updateProgressUI(pct, message) {
+  function updateProgressUI(pct, message, stage) {
     const safePct = Math.max(0, Math.min(100, Number(pct || 0)));
     $("progressPctText").textContent = `${safePct.toFixed(1)}%`;
     $("progressFill").style.width = `${safePct}%`;
     $("progressTrack").setAttribute("aria-valuenow", String(Math.round(safePct)));
     $("progressMsg").textContent = message || "Processing...";
+    if (stage) $("progressStatusTitle").textContent = `${stage}...`;
   }
 
   async function startAnalysis() {
@@ -283,7 +291,14 @@
       const res = await fetch(`/api/start/${encodeURIComponent(state.currentJobId)}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ frame_skip: frameSkip, conf, imgsz }),
+        body: JSON.stringify({
+          frame_skip: frameSkip,
+          conf,
+          imgsz,
+          automatic_enhancement: $("automaticEnhancementToggle")
+            ? $("automaticEnhancementToggle").checked
+            : true,
+        }),
       });
       const data = await window.safeParseJson(res, "Unable to start analysis");
       if (!res.ok) {
@@ -311,7 +326,7 @@
         }
         consecutiveErrors = 0;
         updateDbBanner(Boolean(data.db_connected), data.db_error);
-        updateProgressUI(data.progress, data.progress_message);
+        updateProgressUI(data.progress, data.progress_message, data.stage);
 
         if (data.status === "completed") {
           stopPolling();
@@ -781,6 +796,146 @@
       .replace(/'/g, "&#39;");
   }
 
+  function renderUploadQualityReport(report) {
+    const wrap = $("uploadQualityReport");
+    const text = $("uploadQualityText");
+    if (!wrap || !text) return;
+    wrap.classList.remove("hidden");
+    if (report.available === false) {
+      text.textContent = report.error || "Video quality report is unavailable.";
+      return;
+    }
+    const issues = Array.isArray(report.issues) && report.issues.length
+      ? report.issues.join(", ")
+      : "No major issues detected";
+    text.textContent =
+      `Score ${report.overall_score ?? "-"} / 100 · ${issues}. ${report.recommendation || ""}`;
+  }
+
+  function renderRecoveryQuality(report) {
+    if (!report || report.available === false) {
+      $("recoveryQualityScore").textContent = "Unavailable";
+      $("recoveryQualityIssues").textContent = report && report.error
+        ? report.error
+        : "Quality analysis unavailable";
+      $("recoveryQualityRecommendation").textContent = "-";
+      $("recoveryQualityRates").textContent = "";
+      return;
+    }
+    $("recoveryQualityScore").textContent = `${report.overall_score ?? "-"} / 100`;
+    $("recoveryQualityIssues").textContent =
+      (report.issues || []).join(", ") || "No major issues detected";
+    $("recoveryQualityRecommendation").textContent = report.recommendation || "-";
+    const rates = report.problem_frame_percentages || {};
+    $("recoveryQualityRates").textContent = Object.entries(rates)
+      .map(([name, value]) => `${name.replace(/_/g, " ")}: ${value}% of sampled frames`)
+      .join(" · ");
+  }
+
+  function renderRecoveryVehicles(data) {
+    const tbody = $("recoveryVehiclesBody");
+    if (!tbody) return;
+    state.recoveryData = data;
+    renderRecoveryQuality(data.quality_report || {});
+    $("recoveryEnhancementStatus").textContent = data.automatic_enhancement
+      ? "Automatic enhancement enabled"
+      : "Original-only OCR";
+    const originalVideo = $("recoveryOriginalVideo");
+    if (data.original_video_url && originalVideo.dataset.jobId !== data.job_id) {
+      originalVideo.dataset.jobId = data.job_id;
+      originalVideo.src = `${data.original_video_url}?t=${Date.now()}`;
+      originalVideo.load();
+    }
+
+    tbody.innerHTML = "";
+    const vehicles = data.vehicles || [];
+    if (!vehicles.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty-cell">No vehicles were tracked in this video.</td></tr>`;
+      return;
+    }
+    vehicles.forEach((vehicle) => {
+      const crops = vehicle.crops || [];
+      const bestCrop = crops.slice().sort((a, b) =>
+        Number((b.quality_metrics || {}).clarity_score || 0) -
+        Number((a.quality_metrics || {}).clarity_score || 0)
+      )[0];
+      const firstEnhanced = bestCrop && Object.entries(bestCrop.enhanced_urls || {})[0];
+      const cropPair = bestCrop
+        ? `<div class="recovery-crop-pair">
+            <figure><img src="${escapeHtml(bestCrop.original_url)}" alt="Original plate crop for vehicle ${vehicle.track_id}" loading="lazy" /><figcaption>Original · f${Number(bestCrop.frame)}</figcaption></figure>
+            <figure>${firstEnhanced
+              ? `<img src="${escapeHtml(firstEnhanced[1])}" alt="Enhanced OCR candidate for vehicle ${vehicle.track_id}" loading="lazy" /><figcaption>${escapeHtml(firstEnhanced[0])}</figcaption>`
+              : `<span class="muted-inline">No enhanced variant</span>`}</figure>
+          </div>`
+        : `<span class="muted-inline">No plate crop saved</span>`;
+      const status = vehicle.status || "Unable to recognize";
+      const statusClass = status === "High confidence"
+        ? "recovery-status-high"
+        : status === "Needs review"
+          ? "recovery-status-review"
+          : "recovery-status-none";
+      const finalText = vehicle.final_text || "Unable to recognize";
+      const confidence = vehicle.confidence == null
+        ? "-"
+        : `${(Number(vehicle.confidence) * 100).toFixed(1)}%`;
+      const readings = (vehicle.readings || []).map((reading) =>
+        `<li>f${Number(reading.frame)} · ${escapeHtml(reading.variant || "original")} · ${escapeHtml(reading.raw_text || "")} · ${(Number(reading.confidence || 0) * 100).toFixed(1)}%${reading.normalized ? " · normalized" : ""}</li>`
+      ).join("");
+      const row = document.createElement("tr");
+      row.innerHTML = `
+        <td><strong>#${Number(vehicle.track_id)}</strong><br /><span style="text-transform:capitalize">${escapeHtml(vehicle.vehicle_type)}</span></td>
+        <td>${cropPair}</td>
+        <td><strong>${escapeHtml(finalText)}</strong><br /><small>${confidence}</small>${vehicle.candidates && vehicle.candidates.length
+          ? `<details><summary>Top candidates</summary><ul>${vehicle.candidates.map((candidate) => `<li>${escapeHtml(candidate.text)}</li>`).join("")}</ul></details>`
+          : ""}</td>
+        <td><span class="${statusClass}">${escapeHtml(status)}</span><br /><small>${crops.length} selected crop(s)</small></td>
+        <td>
+          <input class="inline-select recovery-review-input" value="${escapeHtml(vehicle.final_text || "")}" maxlength="16" aria-label="Manual plate for vehicle ${Number(vehicle.track_id)}" />
+          <button class="btn btn-secondary btn-sm recovery-review-btn" data-track-id="${Number(vehicle.track_id)}" type="button">Save review</button>
+          <details><summary>View all readings (${(vehicle.readings || []).length})</summary><ol>${readings || "<li>No usable OCR readings</li>"}</ol></details>
+          ${vehicle.reviewed_by_user ? "<small>Human-reviewed; AI result retained.</small>" : ""}
+        </td>`;
+      tbody.appendChild(row);
+    });
+
+    tbody.querySelectorAll(".recovery-review-btn").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const trackId = button.dataset.trackId;
+        const input = button.parentElement.querySelector(".recovery-review-input");
+        button.disabled = true;
+        try {
+          const response = await fetch(
+            `/api/results/${encodeURIComponent(data.job_id)}/plates/${encodeURIComponent(trackId)}/review`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ manual_text: input.value }),
+            }
+          );
+          const result = await window.safeParseJson(response, "Plate review failed");
+          if (!response.ok) throw new Error(result.detail || "Plate review failed.");
+          await fetchAndRenderRecovery(data.job_id);
+        } catch (error) {
+          showError(error.message || "Unable to save plate review.");
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
+  }
+
+  async function fetchAndRenderRecovery(jobId) {
+    try {
+      const response = await fetch(`/api/results/${encodeURIComponent(jobId)}/recovery`);
+      const data = await window.safeParseJson(response, "Recovery results failed");
+      if (!response.ok) throw new Error(data.detail || "Recovery results failed.");
+      renderRecoveryVehicles(data);
+    } catch (error) {
+      $("recoveryVehiclesBody").innerHTML =
+        `<tr><td colspan="5" class="empty-cell">${escapeHtml(error.message || "Recovery results unavailable.")}</td></tr>`;
+    }
+  }
+
   function renderPlateBadge(obj) {
     if (!obj || !obj.plate_text) {
       return `<span class="muted-inline">Not detected</span>`;
@@ -889,6 +1044,80 @@
           window.VisionSeek.seekToFrame(v.first_frame, v.track_id, true);
         }
       });
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderPlateDetectionTable(filterText = "") {
+    const tbody = $("plateDetectionTableBody");
+    if (!tbody) return;
+
+    const detections =
+      (state.analyticsData && state.analyticsData.plate_detections) || [];
+    const groups = new Map();
+    detections.forEach((detection) => {
+      const plateId = Number(detection.plate_id);
+      if (!Number.isInteger(plateId) || plateId < 1) return;
+      if (!groups.has(plateId)) groups.set(plateId, []);
+      groups.get(plateId).push(detection);
+    });
+
+    const query = filterText.trim().toLowerCase();
+    const filteredGroups = Array.from(groups.entries())
+      .map(([plateId, rows]) => ({
+        plateId,
+        rows: rows.sort((a, b) => Number(a.frame) - Number(b.frame)),
+      }))
+      .filter(({ plateId, rows }) => {
+        const latest = rows[rows.length - 1];
+        return (
+          !query ||
+          `plate ${plateId}`.includes(query) ||
+          `vehicle ${latest.vehicle_track_id}`.includes(query) ||
+          String(latest.vehicle_track_id).includes(query) ||
+          String(latest.vehicle_class || "").toLowerCase().includes(query)
+        );
+      })
+      .sort((a, b) => a.plateId - b.plateId);
+
+    tbody.innerHTML = "";
+    if (filteredGroups.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty-cell">No matching plate detections.</td></tr>`;
+      return;
+    }
+
+    filteredGroups.forEach(({ plateId, rows }) => {
+      const latest = rows[rows.length - 1];
+      const first = rows[0];
+      const history = rows
+        .map((row) => {
+          const timestamp = Number(row.timestamp_sec).toFixed(2);
+          const confidence = (Number(row.confidence) * 100).toFixed(1);
+          return `<li>f${Number(row.frame)} · ${timestamp}s · ${confidence}%</li>`;
+        })
+        .join("");
+      const confidence = (Number(latest.confidence) * 100).toFixed(1);
+      const crop = latest.crop_url
+        ? `<img class="plate-thumb plate-detection-thumb" src="${escapeHtml(latest.crop_url)}" alt="Crop for Plate ${plateId}" loading="lazy" />`
+        : `<span class="muted-inline">Crop unavailable</span>`;
+      const vehicleLabel = `Vehicle ${latest.vehicle_track_id}`;
+      const vehicleClass = latest.vehicle_class
+        ? ` <small class="muted-inline">(${escapeHtml(latest.vehicle_class)})</small>`
+        : "";
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><strong>Plate ${plateId}</strong></td>
+        <td>${escapeHtml(vehicleLabel)}${vehicleClass}</td>
+        <td>${crop}</td>
+        <td>${confidence}%</td>
+        <td>
+          <details>
+            <summary>${rows.length} detection${rows.length === 1 ? "" : "s"} · f${Number(first.frame)}–f${Number(latest.frame)}</summary>
+            <ol class="plate-detection-history">${history}</ol>
+          </details>
+        </td>
+      `;
       tbody.appendChild(tr);
     });
   }
@@ -1040,6 +1269,9 @@
       renderCharts(analytics);
       if ($("plateSearchInput")) $("plateSearchInput").value = "";
       renderVehiclesPlatesTable("");
+      if ($("plateDetectionSearchInput")) $("plateDetectionSearchInput").value = "";
+      renderPlateDetectionTable("");
+      await fetchAndRenderRecovery(jobId);
       $("trackingSearchInput").value = "";
       renderTrackingTable("");
 
@@ -1064,7 +1296,11 @@
         const framesPromise = fetch(`/api/analysis/${encodeURIComponent(jobId)}/frames`).then(async (framesRes) => {
           if (framesRes.ok && window.VisionSeek) {
             const framesPayload = await window.safeParseJson(framesRes, "Failed to load frames");
-            window.VisionSeek.setFrameData(framesPayload.frames || [], framesPayload.video_info || info);
+            window.VisionSeek.setFrameData(
+              framesPayload.frames || [],
+              framesPayload.video_info || info,
+              state.analyticsData ? (state.analyticsData.objects || []) : []
+            );
           }
         });
         const zonesPromise = window.VisionZones
@@ -1302,6 +1538,12 @@
     if ($("plateSearchInput")) {
       $("plateSearchInput").addEventListener("input", (e) => {
         renderVehiclesPlatesTable(e.target.value);
+      });
+    }
+
+    if ($("plateDetectionSearchInput")) {
+      $("plateDetectionSearchInput").addEventListener("input", (e) => {
+        renderPlateDetectionTable(e.target.value);
       });
     }
 

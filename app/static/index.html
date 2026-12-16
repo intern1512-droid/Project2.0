@@ -134,6 +134,15 @@
               <span class="meta-value" id="metaResolution">-</span>
             </div>
           </div>
+          <div class="recovery-upload-quality hidden" id="uploadQualityReport">
+            <strong>Video quality report</strong>
+            <p id="uploadQualityText" class="muted-note"></p>
+          </div>
+          <label class="toggle-inline recovery-upload-toggle">
+            <input type="checkbox" id="automaticEnhancementToggle" checked />
+            <span>Enable Automatic AI Enhancement</span>
+          </label>
+          <p class="muted-note">Enhancement creates local OCR candidates only; it never replaces or proves the original plate reading.</p>
 
           <div class="options-row">
             <label class="field-group">
@@ -554,7 +563,7 @@
         <div class="card-header-row">
           <div>
             <h3>Vehicles &amp; Plates</h3>
-            <p class="muted-note">Detected number plates per tracked vehicle (multi-frame voting; low-confidence reads marked uncertain).</p>
+            <p class="muted-note">Vehicle-level plate text is not read in this detection-only phase.</p>
           </div>
           <input type="search" id="plateSearchInput" class="search-input" placeholder="Search by plate number, ID, or vehicle type..." aria-label="Search vehicles and plates" />
         </div>
@@ -574,6 +583,84 @@
             </thead>
             <tbody id="vehiclesPlatesTableBody">
               <tr><td colspan="8" class="empty-cell">No tracked vehicles loaded.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <section class="card mt-lg" id="aiRecoverySection">
+        <div class="card-header-row">
+          <div>
+            <h3>AI Low-Quality Video Recovery</h3>
+            <p class="muted-note">Local quality analysis, original and enhanced plate crops, OCR candidates, and human review.</p>
+          </div>
+          <span class="badge" id="recoveryEnhancementStatus">Enhancement status unavailable</span>
+        </div>
+        <div class="recovery-quality-grid">
+          <div class="meta-item">
+            <span class="meta-label">Quality score</span>
+            <span class="meta-value" id="recoveryQualityScore">-</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Detected issues</span>
+            <span class="meta-value" id="recoveryQualityIssues">-</span>
+          </div>
+          <div class="meta-item recovery-recommendation">
+            <span class="meta-label">Recommendation</span>
+            <span class="meta-value" id="recoveryQualityRecommendation">-</span>
+          </div>
+        </div>
+        <p class="muted-note mt-sm" id="recoveryQualityRates"></p>
+        <div class="recovery-video-grid mt-sm">
+          <div>
+            <h4>Original video</h4>
+            <video id="recoveryOriginalVideo" controls playsinline preload="metadata"></video>
+          </div>
+          <div class="recovery-enhanced-video-note">
+            <h4>Enhanced video</h4>
+            <p class="muted-note">Full-video enhancement is not generated. Only selected plate crops are enhanced locally.</p>
+          </div>
+        </div>
+        <p class="recovery-safety-note mt-sm"><strong>Enhanced images are AI-assisted and are not evidence. Verify the original.</strong></p>
+        <div class="table-responsive mt-sm">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Track / Type</th>
+                <th>Original / Enhanced crop</th>
+                <th>Final plate / confidence</th>
+                <th>Status</th>
+                <th>Review</th>
+              </tr>
+            </thead>
+            <tbody id="recoveryVehiclesBody">
+              <tr><td colspan="5" class="empty-cell">Recovery results will appear after analysis.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="card mt-lg" id="numberPlateDetectionCard">
+        <div class="card-header-row">
+          <div>
+            <h3>Number Plate Detection</h3>
+            <p class="muted-note">Stable Plate IDs, vehicle association, saved crops, confidence, and frame-by-frame detection history. Registration text is not processed.</p>
+          </div>
+          <input type="search" id="plateDetectionSearchInput" class="search-input" placeholder="Search Plate ID or Vehicle ID..." aria-label="Search number plate detection history" />
+        </div>
+        <div class="table-responsive">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Plate ID</th>
+                <th>Vehicle ID</th>
+                <th>Latest Crop</th>
+                <th>Confidence</th>
+                <th>Detection History</th>
+              </tr>
+            </thead>
+            <tbody id="plateDetectionTableBody">
+              <tr><td colspan="5" class="empty-cell">No plate detections loaded.</td></tr>
             </tbody>
           </table>
         </div>
@@ -651,8 +738,8 @@
   </main>
 
   <script src="/static/vendor/chart.umd.min.js"></script>
-  <script src="/static/js/seek.js?v=20261214b"></script>
+  <script src="/static/js/seek.js?v=20261216a"></script>
   <script src="/static/js/zone_editor.js?v=20261214b"></script>
-  <script src="/static/app.js?v=20261214b"></script>
+  <script src="/static/app.js?v=20261216c"></script>
 </body>
 </html>

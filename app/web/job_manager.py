@@ -3,16 +3,29 @@
 from __future__ import annotations
 
 import inspect
+import json
+import logging
+import os
 import shutil
 import threading
 import uuid
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
 
-from app.config import DEFAULT_CONFIDENCE, DEFAULT_IMGSZ, JOB_OUTPUT_DIR, UPLOAD_DIR
+from app.config import (
+    DEFAULT_CONFIDENCE,
+    DEFAULT_IMGSZ,
+    JOB_OUTPUT_DIR,
+    PLATE_AUTO_ENHANCE_DEFAULT,
+    PLATE_ENHANCEMENT_CACHE_DIR,
+    UPLOAD_DIR,
+)
 from app.db.postgres import JobRepository, utc_now_iso
 from app.engine.pipeline import JobCancelledError, VideoProcessingError, process_video
 from app.engine.video_io import VideoMetadata
+from app.services.plate_recovery import purge_expired_enhancement_cache
+
+logger = logging.getLogger(__name__)
 
 
 class DuplicateProcessingError(Exception):
@@ -31,6 +44,9 @@ class JobManager:
         repository: Optional[JobRepository] = None,
         processor_fn: Callable[..., Dict[str, Any]] = process_video,
     ) -> None:
+        expired_cache_count = purge_expired_enhancement_cache()
+        if expired_cache_count:
+            logger.info("Removed %s expired plate enhancement cache files.", expired_cache_count)
         self.repo = repository or JobRepository()
         self.processor_fn = processor_fn
         self._lock = threading.Lock()
@@ -40,7 +56,11 @@ class JobManager:
         self._cancel_events: Dict[str, threading.Event] = {}
 
     def create_uploaded_job(
-        self, meta: VideoMetadata, original_filename: str, job_id: Optional[str] = None
+        self,
+        meta: VideoMetadata,
+        original_filename: str,
+        job_id: Optional[str] = None,
+        quality_report: Optional[Dict[str, Any]] = None,
     ) -> Tuple[Dict[str, Any], Optional[str]]:
         """Persist metadata for a newly uploaded & validated video."""
         jid = job_id or uuid.uuid4().hex[:12]
@@ -59,6 +79,8 @@ class JobManager:
             "progress": 0.0,
             "progress_message": "Ready to start analysis.",
             "error": None,
+            "automatic_enhancement": PLATE_AUTO_ENHANCE_DEFAULT,
+            "quality_report": quality_report,
             "video_info": None,
             "summary": None,
             "file_paths": {
@@ -77,6 +99,7 @@ class JobManager:
         frame_skip: int = 1,
         conf: float = DEFAULT_CONFIDENCE,
         imgsz: int = DEFAULT_IMGSZ,
+        automatic_enhancement: bool = PLATE_AUTO_ENHANCE_DEFAULT,
     ) -> Tuple[Dict[str, Any], Optional[str]]:
         """Start background processing for job_id, blocking duplicate runs."""
         with self._lock:
@@ -121,6 +144,7 @@ class JobManager:
                     "error": None,
                     "frame_skip": frame_skip,
                     "conf": conf,
+                    "automatic_enhancement": bool(automatic_enhancement),
                     "started_at": utc_now_iso(),
                     "completed_at": None,
                 },
@@ -128,7 +152,7 @@ class JobManager:
 
         worker = threading.Thread(
             target=self._run_worker,
-            args=(job_id, Path(input_path), frame_skip, conf, imgsz, cancel_event),
+            args=(job_id, Path(input_path), frame_skip, conf, imgsz, automatic_enhancement, cancel_event),
             daemon=True,
         )
         worker.start()
@@ -171,6 +195,7 @@ class JobManager:
         frame_skip: int,
         conf: float,
         imgsz: int,
+        automatic_enhancement: bool,
         cancel_event: threading.Event,
     ) -> None:
         """Background worker that executes the Stage 1 engine and persists status."""
@@ -223,6 +248,8 @@ class JobManager:
                 kwargs["cancel_event"] = cancel_event
             if "imgsz" in inspect.signature(self.processor_fn).parameters:
                 kwargs["imgsz"] = imgsz
+            if "automatic_enhancement" in inspect.signature(self.processor_fn).parameters:
+                kwargs["automatic_enhancement"] = automatic_enhancement
 
             result = self.processor_fn(**kwargs)
             if cancel_event.is_set():
@@ -232,6 +259,8 @@ class JobManager:
                 job_id=job_id,
                 objects=result.get("objects") or [],
                 plate_readings=result.get("plate_readings") or [],
+                plate_detections=result.get("plate_detections") or [],
+                plate_crops=result.get("plate_crops") or [],
             )
 
             self.repo.update_job(
@@ -329,6 +358,15 @@ class JobManager:
         message = job.get("progress_message", "")
         if live is not None and job.get("status") in {"queued", "processing"}:
             progress, message = live
+        message_lower = str(message).lower()
+        if "re-encoding" in message_lower or "encoding" in message_lower:
+            stage = "Video encoding"
+        elif "voting" in message_lower or "saving" in message_lower:
+            stage = "Plate voting and save"
+        elif "tracking objects" in message_lower or "initializing" in message_lower:
+            stage = "Detection, tracking, enhancement and OCR"
+        else:
+            stage = "Queued"
 
         return (
             {
@@ -337,6 +375,7 @@ class JobManager:
                 "status": job.get("status"),
                 "progress": progress,
                 "progress_message": message,
+                "stage": stage,
                 "error": job.get("error"),
                 "updated_at": job.get("updated_at"),
             },
@@ -386,6 +425,47 @@ class JobManager:
 
         # Remove job artifact directory
         job_dir = JOB_OUTPUT_DIR / job_id
+        tracking_path = (job.get("file_paths") or {}).get("tracking_json")
+        cache_paths: set[Path] = set()
+        if tracking_path and Path(tracking_path).is_file():
+            try:
+                tracking_data = json.loads(Path(tracking_path).read_text(encoding="utf-8"))
+                cache_paths.update(
+                    Path(value) for value in (tracking_data.get("plate_cache_paths") or [])
+                )
+                for crop in tracking_data.get("plate_crops") or []:
+                    cache_paths.update(
+                        Path(value)
+                        for value in (crop.get("enhanced_paths") or {}).values()
+                    )
+            except (OSError, json.JSONDecodeError):
+                logger.warning("Could not read cached crop references for deleted job %s.", job_id)
+
+        shared_paths: set[str] = set()
+        if cache_paths and JOB_OUTPUT_DIR.exists():
+            for other_json in JOB_OUTPUT_DIR.glob("*/*_tracking.json"):
+                if other_json.parent.name == job_id:
+                    continue
+                try:
+                    other_data = json.loads(other_json.read_text(encoding="utf-8"))
+                    for crop in other_data.get("plate_crops") or []:
+                        shared_paths.update(
+                            str(Path(value).resolve()).casefold()
+                            for value in (crop.get("enhanced_paths") or {}).values()
+                        )
+                except (OSError, json.JSONDecodeError):
+                    logger.warning("Could not inspect cached crop references in %s.", other_json.name)
+        cache_root = PLATE_ENHANCEMENT_CACHE_DIR.resolve()
+        for cached_path in cache_paths:
+            try:
+                resolved = cached_path.resolve()
+                if os.path.commonpath([str(cache_root), str(resolved)]) != str(cache_root):
+                    continue
+                if str(resolved).casefold() not in shared_paths and resolved.is_file():
+                    resolved.unlink()
+            except (OSError, ValueError):
+                logger.warning("Could not remove cached crop for deleted job %s.", job_id)
+
         if job_dir.exists():
             for item in job_dir.rglob("*"):
                 if item.is_file():

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+import logging
+import os
 import uuid
 from pathlib import Path
 from typing import Any, Dict, Generator, Optional
@@ -12,7 +14,12 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Streamin
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from app.analytics.processor import attach_plate_urls, compute_analytics_summary, load_tracking_json
+from app.analytics.processor import (
+    AnalyticsError,
+    attach_plate_urls,
+    compute_analytics_summary,
+    load_tracking_json,
+)
 from app.config import (
     ALLOWED_VIDEO_EXTENSIONS,
     ANPR_VEHICLE_CLASSES,
@@ -20,9 +27,12 @@ from app.config import (
     DEFAULT_CONFIDENCE,
     DEFAULT_IMGSZ,
     MAX_UPLOAD_SIZE_BYTES,
+    PLATE_AUTO_ENHANCE_DEFAULT,
+    PLATE_ENHANCEMENT_CACHE_DIR,
     UPLOAD_DIR,
 )
 from app.engine.video_io import VideoValidationError, validate_video_file
+from app.services.video_quality import analyze_video_quality
 from app.web.analytics_routes import router as analytics_router
 from app.web.feature_routes import router as feature_router
 from app.web.job_manager import (
@@ -32,6 +42,7 @@ from app.web.job_manager import (
 )
 
 STATIC_DIR = BASE_DIR / "app" / "static"
+logger = logging.getLogger(__name__)
 
 
 class StartAnalysisRequest(BaseModel):
@@ -40,6 +51,13 @@ class StartAnalysisRequest(BaseModel):
     frame_skip: int = Field(default=1, ge=1, le=10)
     conf: float = Field(default=DEFAULT_CONFIDENCE, ge=0.05, le=0.95)
     imgsz: int = Field(default=DEFAULT_IMGSZ, ge=320, le=960)
+    automatic_enhancement: bool = PLATE_AUTO_ENHANCE_DEFAULT
+
+
+class PlateReviewRequest(BaseModel):
+    """Human-confirmed or corrected plate text for one tracked vehicle."""
+
+    manual_text: str = Field(..., min_length=1, max_length=16)
 
 
 def _sanitize_filename(filename: str) -> str:
@@ -138,6 +156,14 @@ def create_app(manager: Optional[JobManager] = None) -> FastAPI:
                     out_file.write(chunk)
 
             meta = validate_video_file(dest_path)
+            try:
+                quality_report = analyze_video_quality(dest_path)
+            except Exception as exc:
+                logger.exception("Video quality sampling failed for upload %s.", original_name)
+                quality_report = {
+                    "available": False,
+                    "error": f"Quality analysis unavailable ({exc.__class__.__name__}).",
+                }
             upload_ok = True
         except HTTPException:
             raise
@@ -153,7 +179,10 @@ def create_app(manager: Optional[JobManager] = None) -> FastAPI:
                 dest_path.unlink(missing_ok=True)
 
         doc, db_err = jm.create_uploaded_job(
-            meta=meta, original_filename=original_name, job_id=job_id
+            meta=meta,
+            original_filename=original_name,
+            job_id=job_id,
+            quality_report=quality_report,
         )
         return {
             "job_id": doc["job_id"],
@@ -167,6 +196,8 @@ def create_app(manager: Optional[JobManager] = None) -> FastAPI:
             "fps": doc["fps"],
             "frame_count": doc["frame_count"],
             "status": doc["status"],
+            "quality_report": quality_report,
+            "automatic_enhancement_default": PLATE_AUTO_ENHANCE_DEFAULT,
             "db_connected": db_err is None,
             "db_error": db_err,
         }
@@ -184,6 +215,7 @@ def create_app(manager: Optional[JobManager] = None) -> FastAPI:
                 frame_skip=req.frame_skip,
                 conf=req.conf,
                 imgsz=req.imgsz,
+                automatic_enhancement=req.automatic_enhancement,
             )
         except JobNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -298,6 +330,171 @@ def create_app(manager: Optional[JobManager] = None) -> FastAPI:
             "db_error": db_err,
         }
 
+    @app.get("/api/results/{job_id}/quality")
+    async def get_video_quality(job_id: str) -> Dict[str, Any]:
+        jm: JobManager = app.state.job_manager
+        try:
+            job, db_err = jm.get_results(job_id)
+        except JobNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return {
+            "job_id": job_id,
+            "quality_report": job.get("quality_report") or {"available": False},
+            "db_connected": db_err is None,
+            "db_error": db_err,
+        }
+
+    @app.get("/api/results/{job_id}/recovery")
+    async def get_recovery_results(job_id: str) -> Dict[str, Any]:
+        jm: JobManager = app.state.job_manager
+        try:
+            job, db_err = jm.get_results(job_id)
+        except JobNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        json_path = (job.get("file_paths") or {}).get("tracking_json")
+        if not json_path or not Path(json_path).is_file():
+            raise HTTPException(status_code=409, detail="Recovery results are not ready.")
+        tracking_data = load_tracking_json(json_path)
+        repo_crops, crop_db_err = jm.repo.list_plate_crops(job_id)
+        crops = tracking_data.get("plate_crops") or repo_crops
+        readings = tracking_data.get("plate_readings") or []
+        reviews, review_db_err = jm.repo.list_plate_reviews(job_id)
+        review_by_track = {int(row["track_id"]): row for row in reviews}
+        crops_by_track: Dict[int, list[Dict[str, Any]]] = {}
+        for crop in crops:
+            track_id = int(crop["track_id"])
+            crop["original_url"] = (
+                f"/api/results/{job_id}/plate-crops/{crop['crop_id']}/original"
+            )
+            crop["enhanced_urls"] = {
+                name: f"/api/results/{job_id}/plate-crops/{crop['crop_id']}/{name}"
+                for name in (crop.get("enhanced_paths") or {})
+            }
+            crops_by_track.setdefault(track_id, []).append(crop)
+        readings_by_track: Dict[int, list[Dict[str, Any]]] = {}
+        for reading in readings:
+            readings_by_track.setdefault(int(reading["track_id"]), []).append(reading)
+
+        vehicle_results = []
+        for obj in tracking_data.get("objects") or []:
+            if obj.get("class_name") not in ANPR_VEHICLE_CLASSES:
+                continue
+            track_id = int(obj["track_id"])
+            review = review_by_track.get(track_id) or {}
+            ai_text = obj.get("plate_text")
+            vehicle_results.append(
+                {
+                    "track_id": track_id,
+                    "vehicle_type": obj.get("class_name"),
+                    "ai_text": review.get("ai_text") or ai_text,
+                    "final_text": review.get("final_text") or ai_text,
+                    "confidence": obj.get("plate_confidence"),
+                    "status": review.get("status")
+                    or obj.get("plate_status")
+                    or ("Needs review" if ai_text else "Unable to recognize"),
+                    "candidates": obj.get("plate_candidates") or [],
+                    "reviewed_by_user": bool(review.get("reviewed_by_user", False)),
+                    "review_history": review.get("review_history") or [],
+                    "crops": crops_by_track.get(track_id, []),
+                    "readings": readings_by_track.get(track_id, []),
+                    "enhancement_enabled": job.get("automatic_enhancement", True),
+                }
+            )
+        return {
+            "job_id": job_id,
+            "quality_report": job.get("quality_report") or {"available": False},
+            "automatic_enhancement": job.get("automatic_enhancement", True),
+            "original_video_url": f"/api/source-video/{job_id}",
+            "vehicles": vehicle_results,
+            "db_error": db_err or crop_db_err or review_db_err,
+        }
+
+    @app.get("/api/results/{job_id}/plate-crops/{crop_id}/{variant}")
+    async def get_recovery_crop(job_id: str, crop_id: str, variant: str):
+        if variant != "original" and not re.fullmatch(r"[a-z0-9+_]{1,80}", variant):
+            raise HTTPException(status_code=400, detail="Invalid crop variant.")
+        jm: JobManager = app.state.job_manager
+        try:
+            job, _ = jm.get_results(job_id)
+        except JobNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        json_path = (job.get("file_paths") or {}).get("tracking_json")
+        if not json_path or not Path(json_path).is_file():
+            raise HTTPException(status_code=404, detail="Plate crop not found.")
+        tracking_data = load_tracking_json(json_path)
+        row = next(
+            (item for item in tracking_data.get("plate_crops") or [] if item.get("crop_id") == crop_id),
+            None,
+        )
+        if row is None:
+            raise HTTPException(status_code=404, detail="Plate crop not found.")
+        if variant == "original":
+            crop_path = Path(row["original_path"])
+            allowed_roots = [Path(job.get("file_paths", {}).get("tracking_json", "")).parent]
+        else:
+            crop_path = Path((row.get("enhanced_paths") or {}).get(variant, ""))
+            allowed_roots = [PLATE_ENHANCEMENT_CACHE_DIR]
+        if not crop_path.is_file():
+            raise HTTPException(status_code=404, detail="Requested crop variant is unavailable.")
+        resolved = str(crop_path.resolve())
+        if not any(
+            os.path.commonpath([str(root.resolve()), resolved]) == str(root.resolve())
+            for root in allowed_roots
+        ):
+            raise HTTPException(status_code=404, detail="Requested crop variant is unavailable.")
+        return FileResponse(path=str(crop_path), media_type="image/jpeg" if variant == "original" else "image/png")
+
+    @app.post("/api/results/{job_id}/plates/{track_id}/review")
+    async def review_vehicle_plate(
+        job_id: str, track_id: int, payload: PlateReviewRequest
+    ) -> Dict[str, Any]:
+        jm: JobManager = app.state.job_manager
+        try:
+            job, db_err = jm.get_results(job_id)
+        except JobNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        json_path = (job.get("file_paths") or {}).get("tracking_json")
+        if not json_path or not Path(json_path).is_file():
+            raise HTTPException(status_code=409, detail="Plate results are not ready.")
+        tracking_data = load_tracking_json(json_path)
+        vehicle = next(
+            (
+                obj
+                for obj in tracking_data.get("objects") or []
+                if int(obj.get("track_id", -1)) == track_id
+                and obj.get("class_name") in ANPR_VEHICLE_CLASSES
+            ),
+            None,
+        )
+        if vehicle is None:
+            raise HTTPException(status_code=404, detail="Tracked vehicle not found.")
+        manual_text = re.sub(r"[^A-Za-z0-9]", "", payload.manual_text).upper()
+        if not manual_text:
+            raise HTTPException(status_code=422, detail="Enter a plate number to save.")
+        review, review_err = jm.repo.save_plate_review(
+            job_id,
+            track_id,
+            vehicle.get("plate_text"),
+            manual_text,
+        )
+        return {
+            "review": review,
+            "db_connected": db_err is None and review_err is None,
+            "db_error": review_err or db_err,
+        }
+
+    @app.get("/api/source-video/{job_id}")
+    async def stream_source_video(job_id: str):
+        jm: JobManager = app.state.job_manager
+        try:
+            job, _ = jm.get_results(job_id)
+        except JobNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        source = (job.get("file_paths") or {}).get("input_video")
+        if not source or not Path(source).is_file():
+            raise HTTPException(status_code=404, detail="Original video not found.")
+        return FileResponse(path=source, media_type="video/mp4")
+
     @app.get("/api/results/{job_id}/plate-image/{track_id}")
     async def get_plate_crop_image(
         job_id: str,
@@ -350,6 +547,36 @@ def create_app(manager: Optional[JobManager] = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="Plate crop image not found on disk.")
 
         return FileResponse(path=str(plate_path), media_type="image/jpeg")
+
+    @app.get("/api/results/{job_id}/plate-detections/{plate_id}/crop")
+    async def get_plate_detection_crop(job_id: str, plate_id: int):
+        """Serve the latest saved crop for a stable Plate ID."""
+        jm: JobManager = app.state.job_manager
+        try:
+            job, _ = jm.get_results(job_id)
+        except JobNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+        detection_rows: list[Dict[str, Any]] = []
+        tracking_json_path = (job.get("file_paths") or {}).get("tracking_json")
+        if tracking_json_path and Path(tracking_json_path).is_file():
+            try:
+                tracking_data = load_tracking_json(tracking_json_path)
+                detection_rows = [
+                    detection
+                    for detection in tracking_data.get("plate_detections") or []
+                    if int(detection.get("plate_id", -1)) == plate_id
+                ]
+            except AnalyticsError:
+                detection_rows = []
+        if not detection_rows:
+            detection_rows, _ = jm.repo.list_plate_detections(job_id, plate_id=plate_id)
+
+        for detection in reversed(detection_rows):
+            crop_path = detection.get("crop_path")
+            if crop_path and Path(crop_path).is_file():
+                return FileResponse(path=str(crop_path), media_type="image/jpeg")
+        raise HTTPException(status_code=404, detail="No saved crop found for this plate ID.")
 
     @app.get("/api/video/{job_id}")
     async def stream_or_download_video(
