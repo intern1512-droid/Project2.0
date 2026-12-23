@@ -1,745 +1,1093 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Multi-Object Detection &amp; Movement Tracking System</title>
-  <link rel="stylesheet" href="/static/styles.css?v=20261214b" />
+  <title>VisionTrack — Multi-Object Detection &amp; Movement Tracking System</title>
+  <link rel="stylesheet" href="/static/styles.css?v=20261222a" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <a href="#home" class="brand" id="navHomeBrand">
-        <span class="brand-badge">CV</span>
-        <span class="brand-text">VisionTrack</span>
-      </a>
-      <nav class="nav-links" aria-label="Primary Navigation">
-        <button class="nav-btn active" data-view="home">Home</button>
-        <button class="nav-btn" data-view="upload">Upload</button>
-        <button class="nav-btn" data-view="results" id="navResultsBtn" disabled>Results</button>
-        <button class="nav-btn" data-view="history">History</button>
+  <div class="app-shell">
+    <!-- SIDEBAR (Desktop persistent + Mobile drawer dialog) -->
+    <aside class="sidebar" id="appSidebar" aria-label="Sidebar Navigation">
+      <div class="sidebar-brand">
+        <a href="#home" class="brand" id="navHomeBrand">
+          <span class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 19l2.4-6.4A2.5 2.5 0 0 1 9.7 11h12.6a2.5 2.5 0 0 1 2.3 1.6L27 19" />
+              <rect x="3.5" y="18.5" width="25" height="6.5" rx="2.5" />
+              <circle cx="8.5" cy="22" r="1.4" fill="currentColor" stroke="none" />
+              <circle cx="23.5" cy="22" r="1.4" fill="currentColor" stroke="none" />
+              <path d="M12 7.5c2.2-1.8 5.8-1.8 8 0" opacity="0.7" />
+            </svg>
+          </span>
+          <span class="brand-copy">
+            <span class="brand-title">VisionTrack</span>
+            <span class="brand-sub">Smart Traffic Analytics</span>
+          </span>
+        </a>
+        <button class="sidebar-close-btn" id="sidebarCloseBtn" type="button" aria-label="Close navigation menu">&times;</button>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Primary Navigation">
+        <button class="nav-btn active" data-view="home" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V9.5z"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-btn" data-view="upload" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>Upload Video</span>
+        </button>
+        <button class="nav-btn" data-view="results" id="navResultsBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/><line x1="7" y1="17" x2="11" y2="17"/></svg>
+          <span>Results</span>
+        </button>
+        <button class="nav-btn" data-view="analytics" id="navAnalyticsBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span>Analytics</span>
+        </button>
+        <button class="nav-btn" data-view="tracking" id="navTrackingBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22"/><line x1="2" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22" y2="12"/></svg>
+          <span>Tracking</span>
+        </button>
+        <button class="nav-btn" data-view="zones" id="navZonesBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 3 21 8.5 18 19 6 19 3 8.5 12 3"/><circle cx="12" cy="3" r="1.4"/><circle cx="21" cy="8.5" r="1.4"/><circle cx="18" cy="19" r="1.4"/><circle cx="6" cy="19" r="1.4"/><circle cx="3" cy="8.5" r="1.4"/></svg>
+          <span>Zone Editor</span>
+        </button>
+        <button class="nav-btn" data-view="history" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+          <span>History</span>
+        </button>
+        <button class="nav-btn" data-view="settings" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
+        </button>
       </nav>
-      <div class="topbar-actions">
-        <span class="db-pill" id="dbStatusPill" title="PostgreSQL Connection Status">
-          <span class="dot"></span>
-          <span id="dbStatusText">Checking DB...</span>
-        </span>
-        <button class="theme-toggle" id="themeToggleBtn" type="button" aria-label="Toggle dark or light theme">
-          <span id="themeIcon">☀️</span>
-          <span id="themeLabel">Light</span>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-user">
+          <div class="avatar-circle" aria-hidden="true">A</div>
+          <div class="sidebar-user-info">
+            <span class="sidebar-user-name">Aditya Shinde</span>
+            <span class="sidebar-user-role">Admin</span>
+          </div>
+        </div>
+        <button class="sidebar-logout" id="logoutResetBtn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Logout</span>
         </button>
       </div>
-    </div>
-  </header>
+    </aside>
+    <div class="sidebar-backdrop hidden" id="sidebarBackdrop" aria-hidden="true"></div>
 
-  <main class="container main-content">
-    <!-- Global MongoDB / System Banner -->
-    <div class="alert alert-warning hidden" id="dbAlertBanner" role="alert">
-      <strong>Database Notice:</strong> <span id="dbAlertText"></span>
-    </div>
-
-    <!-- Global Error Banner -->
-    <div class="alert alert-error hidden" id="globalErrorBanner" role="alert">
-      <div>
-        <strong>Error:</strong> <span id="globalErrorText"></span>
-      </div>
-      <button class="alert-close" id="closeErrorBtn" type="button" aria-label="Dismiss error">&times;</button>
-    </div>
-
-    <!-- HOME VIEW -->
-    <section id="view-home" class="view active">
-      <div class="hero card">
-        <div class="hero-content">
-          <span class="pill">YOLOv8n + BoT-SORT Engine</span>
-          <h1>Multi-Object Detection &amp; Movement Tracking System</h1>
-          <p class="hero-desc">
-            Detect, persistently track, and analyze humans, vehicles, and animals across video streams
-            with trajectory trails, 8-compass movement direction vectors, and browser-ready H.264 output.
-          </p>
-          <div class="hero-actions">
-            <button class="btn btn-primary btn-lg" id="heroUploadBtn" type="button">
-              Upload Video
-            </button>
-            <button class="btn btn-secondary btn-lg" id="heroHistoryBtn" type="button">
-              View History
-            </button>
-          </div>
-          <p class="hero-limits">
-            Supported formats: <strong>MP4, AVI, MOV</strong> &bull; Max size: <strong>100 MB</strong> &bull; Max duration: <strong>2 minutes</strong>
-          </p>
-        </div>
-      </div>
-
-      <div class="feature-grid">
-        <article class="card feature-card">
-          <h3>Multi-Class Detection</h3>
-          <p>Detects persons, bicycles, cars, motorcycles, buses, trucks, and 6 animal classes with per-frame confidence scores.</p>
-        </article>
-        <article class="card feature-card">
-          <h3>Persistent BoT-SORT IDs</h3>
-          <p>Maintains unique object identities across frames and short occlusions, preventing duplicate counting.</p>
-        </article>
-        <article class="card feature-card">
-          <h3>Trails &amp; Compass Direction</h3>
-          <p>Renders 30-point color-coded trajectories, direction arrows, and 8-compass or Stationary movement labels.</p>
-        </article>
-        <article class="card feature-card">
-          <h3>CPU-Friendly &amp; Persistent</h3>
-          <p>Automatically caps frame width at 960 px, supports frame skipping, encodes H.264 MP4s, and logs job summaries to PostgreSQL.</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- UPLOAD & PROCESSING VIEW -->
-    <section id="view-upload" class="view hidden">
-      <div class="section-header">
-        <h2>Upload &amp; Analyze Video</h2>
-        <p>Select or drag and drop an MP4, AVI, or MOV file (up to 100 MB / 2 minutes).</p>
-      </div>
-
-      <div class="card upload-card">
-        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Drop video file here or click to browse">
-          <input type="file" id="fileInput" accept=".mp4,.avi,.mov,video/mp4,video/x-msvideo,video/quicktime" hidden />
-          <div class="dropzone-icon">🎬</div>
-          <p class="dropzone-title">Drag &amp; drop your video here</p>
-          <p class="dropzone-sub">or <span class="link-accent">browse from your computer</span></p>
-          <p class="dropzone-hint">MP4, AVI, MOV &bull; Max 100 MB &bull; Max 2 min</p>
-        </div>
-
-        <!-- Upload validation spinner -->
-        <div class="spinner-row hidden" id="uploadSpinner">
-          <div class="spinner"></div>
-          <span>Uploading and validating video metadata...</span>
-          <button class="btn btn-danger btn-sm" id="cancelUploadBtn" type="button">Cancel Upload</button>
-        </div>
-
-        <!-- File metadata preview -->
-        <div class="metadata-panel hidden" id="metadataPanel">
-          <h3>Video Ready for Analysis</h3>
-          <div class="meta-grid">
-            <div class="meta-item">
-              <span class="meta-label">Filename</span>
-              <span class="meta-value" id="metaFilename">-</span>
-            </div>
-            <div class="meta-item">
-              <span class="meta-label">File Size</span>
-              <span class="meta-value" id="metaSize">-</span>
-            </div>
-            <div class="meta-item">
-              <span class="meta-label">Duration</span>
-              <span class="meta-value" id="metaDuration">-</span>
-            </div>
-            <div class="meta-item">
-              <span class="meta-label">Resolution</span>
-              <span class="meta-value" id="metaResolution">-</span>
-            </div>
-          </div>
-          <div class="recovery-upload-quality hidden" id="uploadQualityReport">
-            <strong>Video quality report</strong>
-            <p id="uploadQualityText" class="muted-note"></p>
-          </div>
-          <label class="toggle-inline recovery-upload-toggle">
-            <input type="checkbox" id="automaticEnhancementToggle" checked />
-            <span>Enable Automatic AI Enhancement</span>
-          </label>
-          <p class="muted-note">Enhancement creates local OCR candidates only; it never replaces or proves the original plate reading.</p>
-
-          <div class="options-row">
-            <label class="field-group">
-              <span>Frame Skip (CPU Speed)</span>
-              <select id="frameSkipSelect">
-                <option value="1">1 (Every frame — slowest)</option>
-                <option value="2" selected>2 (Every 2nd frame — Recommended Fast CPU)</option>
-                <option value="3">3 (Every 3rd frame — ~3x faster)</option>
-              </select>
-            </label>
-            <label class="field-group">
-              <span>Detection Speed / Detail</span>
-              <select id="imgszSelect">
-                <option value="480" selected>Fast CPU (480px — ~3x faster)</option>
-                <option value="640">High Detail (640px — slower CPU)</option>
-              </select>
-            </label>
-            <label class="field-group">
-              <span>Confidence Threshold</span>
-              <select id="confSelect">
-                <option value="0.20">0.20 (More detections)</option>
-                <option value="0.25" selected>0.25 (Balanced default)</option>
-                <option value="0.35">0.35 (Stricter)</option>
-                <option value="0.50">0.50 (High confidence)</option>
-              </select>
-            </label>
-          </div>
-
-          <div class="action-row">
-            <button class="btn btn-primary btn-lg" id="startAnalysisBtn" type="button">
-              Start Analysis
-            </button>
-            <button class="btn btn-secondary" id="resetUploadBtn" type="button">
-              Choose Another File
-            </button>
-          </div>
-        </div>
-
-        <!-- Background processing progress -->
-        <div class="progress-panel hidden" id="progressPanel">
-          <div class="progress-header">
-            <div class="spinner-inline">
-              <div class="spinner"></div>
-              <strong id="progressStatusTitle">Processing Video...</strong>
-            </div>
-            <span class="progress-pct" id="progressPctText">0%</span>
-          </div>
-          <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
-            <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
-          </div>
-          <div class="progress-footer">
-            <p class="progress-msg" id="progressMsg">Initializing...</p>
-            <button class="btn btn-danger btn-sm" id="cancelProcessingBtn" type="button">Cancel Processing</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- RESULTS VIEW -->
-    <section id="view-results" class="view hidden">
-      <div class="section-header results-header">
-        <div>
-          <h2>Analysis Results &amp; Analytics Dashboard</h2>
-          <p id="resultsSubtitle">Processed video and unique object analytics</p>
-        </div>
-        <div class="results-actions">
-          <a class="btn btn-primary" id="downloadVideoBtn" href="#" download>
-            Download Annotated MP4
-          </a>
-          <a class="btn btn-secondary" id="downloadPdfBtn" href="#" download>
-            Download PDF Report
-          </a>
-          <a class="btn btn-secondary" id="downloadCsvBtn" href="#" download>
-            Download CSV
-          </a>
-          <a class="btn btn-secondary" id="downloadJsonBtn" href="#" download>
-            Download JSON
-          </a>
-          <button class="btn btn-secondary" id="resultsNewUploadBtn" type="button">
-            Analyze Another Video
+    <!-- RIGHT WORKSPACE -->
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-trigger" id="sidebarOpenBtn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="appSidebar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
-        </div>
-      </div>
-
-      <div class="alert alert-info hidden" id="noDetectionsBanner">
-        <strong>Notice:</strong> <span id="noDetectionsText"></span>
-      </div>
-
-      <div class="stats-grid">
-        <div class="card stat-card stat-total">
-          <span class="stat-label">Unique Objects</span>
-          <span class="stat-number" id="statTotalObjects">0</span>
-        </div>
-        <div class="card stat-card">
-          <span class="stat-label">Humans</span>
-          <span class="stat-number" id="statHumans">0</span>
-        </div>
-        <div class="card stat-card">
-          <span class="stat-label">Cars</span>
-          <span class="stat-number" id="statCars">0</span>
-        </div>
-        <div class="card stat-card">
-          <span class="stat-label">Motorcycles</span>
-          <span class="stat-number" id="statMotorcycles">0</span>
-        </div>
-        <div class="card stat-card">
-          <span class="stat-label">Buses</span>
-          <span class="stat-number" id="statBuses">0</span>
-        </div>
-        <div class="card stat-card">
-          <span class="stat-label">Trucks</span>
-          <span class="stat-number" id="statTrucks">0</span>
-        </div>
-        <div class="card stat-card">
-          <span class="stat-label">Vehicles (Total)</span>
-          <span class="stat-number" id="statVehicles">0</span>
-        </div>
-        <div class="card stat-card">
-          <span class="stat-label">Animals</span>
-          <span class="stat-number" id="statAnimals">0</span>
-        </div>
-      </div>
-
-      <div class="results-layout">
-        <div class="card video-card">
-          <div class="card-header-row">
-            <h3>Annotated Video Playback (H.264)</h3>
-            <span class="muted-note" style="margin:0;">Shortcuts: &larr;/&rarr; = &plusmn;1s, ,/. = &plusmn;1 frame</span>
+          <div class="global-search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="globalSearchInput" class="global-search-input" placeholder="Search anything..." aria-label="Search jobs, tracks, or plates" />
           </div>
-          <div class="video-wrapper" id="videoWrapper">
-            <video id="resultVideoPlayer" controls playsinline preload="metadata"></video>
-            <canvas id="videoOverlayCanvas" class="video-overlay-canvas"></canvas>
-          </div>
-          <div class="timeline-bar-wrap mt-sm">
-            <div class="timeline-track" id="eventTimelineTrack" title="Click markers or bar to seek">
-              <div class="timeline-playhead" id="eventTimelinePlayhead"></div>
-              <div class="timeline-tooltip hidden" id="eventTimelineTooltip"></div>
+        </div>
+
+        <div class="topbar-actions">
+          <span class="db-pill" id="dbStatusPill" title="PostgreSQL Connection Status">
+            <span class="dot"></span>
+            <span id="dbStatusText">Checking PostgreSQL...</span>
+          </span>
+          <button class="icon-pill-btn" id="notifBellBtn" type="button" aria-label="System notifications" popovertarget="notifPopover">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="notif-badge" id="notifCountBadge">1</span>
+          </button>
+          <div id="notifPopover" popover="auto" class="notif-popover">
+            <div class="notif-popover-head">
+              <strong>System Status</strong>
+              <span class="muted-inline">VisionTrack</span>
             </div>
-            <small class="muted-note">Event timeline: click any colored marker (entries/exits/crossings) or click anywhere along the bar to seek.</small>
+            <p id="notifPopoverBody" class="notif-popover-body">PostgreSQL connection &amp; YOLOv8n + BoT-SORT pipeline ready.</p>
           </div>
+          <button class="theme-toggle" id="themeToggleBtn" type="button" aria-label="Toggle dark or light theme">
+            <span id="themeIcon">🌙</span>
+            <span id="themeLabel">Dark</span>
+          </button>
+          <div class="avatar-circle topbar-avatar" title="Aditya Shinde (Admin)">A</div>
+        </div>
+      </header>
 
-          <!-- Trajectory Prediction Controls -->
-          <div class="prediction-panel mt-sm">
-            <div class="card-header-row">
-              <h4>Object Trajectory Prediction (Estimate)</h4>
-              <label class="toggle-inline">
-                <input type="checkbox" id="predictionToggle" checked />
-                <span>Show Prediction Overlay</span>
-              </label>
-            </div>
-            <div class="prediction-controls">
-              <label class="field-group">
-                <span>Track ID</span>
-                <select id="predictionTrackSelect" class="inline-select"></select>
-              </label>
-              <label class="field-group">
-                <span>Horizon: <strong id="predictionHorizonVal">2.0s</strong></span>
-                <input type="range" id="predictionHorizonSlider" min="0.5" max="5.0" step="0.5" value="2.0" />
-              </label>
-              <button class="btn btn-secondary btn-sm" id="refreshPredictionBtn" type="button">Predict at Current Time</button>
-            </div>
-            <p class="muted-note mt-sm" id="predictionStatusText">Select a track ID to compute a short-term Kalman estimate in pixels.</p>
-            <p class="alert alert-info hidden" id="predictionZoneAlert"></p>
-          </div>
+      <main class="main-content">
+        <!-- Global PostgreSQL / System Banner -->
+        <div class="alert alert-warning hidden" id="dbAlertBanner" role="alert">
+          <div><strong>PostgreSQL Notice:</strong> <span id="dbAlertText"></span></div>
         </div>
 
-        <div class="card breakdown-card">
-          <h3>Per-Class Unique Counts &amp; IDs</h3>
-          <div id="classBreakdownList" class="class-list"></div>
-
-          <h3 class="mt-lg">Unique Track IDs</h3>
-          <p class="id-list-box" id="trackIdListBox">-</p>
-
-          <h3 class="mt-lg">Processing Details</h3>
-          <dl class="detail-list" id="videoDetailsList"></dl>
-        </div>
-      </div>
-
-      <!-- Charts Row -->
-      <div class="charts-grid mt-lg">
-        <div class="card chart-card">
-          <h3>Objects by Class</h3>
-          <div class="chart-box"><canvas id="classBarChart"></canvas></div>
-        </div>
-        <div class="card chart-card">
-          <h3>Dominant Movement Directions</h3>
-          <div class="chart-box"><canvas id="directionChart"></canvas></div>
-        </div>
-        <div class="card chart-card chart-wide">
-          <h3>Objects Over Time</h3>
-          <div class="chart-box"><canvas id="timelineChart"></canvas></div>
-        </div>
-      </div>
-
-      <!-- Movement Inspector & Heatmap -->
-      <div class="analytics-two-col mt-lg">
-        <div class="card">
-          <div class="card-header-row">
-            <h3>Track ID Movement Inspector</h3>
-            <div class="results-actions">
-              <select id="trackSelect" class="inline-select" aria-label="Select Track ID">
-                <option value="">Select Track ID...</option>
-              </select>
-              <button class="btn btn-secondary btn-sm" id="jumpFirstAppearanceBtn" type="button">Jump to first appearance</button>
-            </div>
-          </div>
-          <p class="muted-note">Inspect an individual object's full trajectory path on the frame snapshot (click any point on the path to seek; displacement in pixels).</p>
-          <div class="canvas-frame-wrap">
-            <canvas id="trackSnapshotCanvas" class="clickable-canvas"></canvas>
-          </div>
-          <div class="track-stats-grid mt-sm" id="selectedTrackStats">
-            <div class="meta-item"><span class="meta-label">Class</span><span class="meta-value" id="trkClass">-</span></div>
-            <div class="meta-item"><span class="meta-label">Frames</span><span class="meta-value" id="trkFrames">-</span></div>
-            <div class="meta-item"><span class="meta-label">Net Displacement</span><span class="meta-value" id="trkDisp">-</span></div>
-            <div class="meta-item"><span class="meta-label">Path Length</span><span class="meta-value" id="trkPath">-</span></div>
-            <div class="meta-item"><span class="meta-label">Direction</span><span class="meta-value" id="trkDir">-</span></div>
-            <div class="meta-item"><span class="meta-label">Avg Confidence</span><span class="meta-value" id="trkConf">-</span></div>
-          </div>
+        <!-- Global Error Banner -->
+        <div class="alert alert-error hidden" id="globalErrorBanner" role="alert">
+          <div><strong>Error:</strong> <span id="globalErrorText"></span></div>
+          <button class="alert-close" id="closeErrorBtn" type="button" aria-label="Dismiss error">&times;</button>
         </div>
 
-        <div class="card">
-          <div class="card-header-row">
-            <h3>Movement Density Heatmap</h3>
-            <a class="btn btn-secondary btn-sm" id="downloadHeatmapBtn" href="#" download>
-              Save Heatmap Image
-            </a>
-          </div>
-          <p class="muted-note">Gaussian-blurred centroid accumulation across all frames overlaid on the scene.</p>
-          <div class="heatmap-wrap">
-            <img id="heatmapImage" alt="Movement density heatmap overlay" />
-          </div>
-        </div>
-      </div>
-
-      <!-- Interactive Entry / Exit Line Crossing -->
-      <div class="card mt-lg">
-        <div class="card-header-row">
-          <div>
-            <h3>Entry / Exit Virtual Line Counter</h3>
-            <p class="muted-note" id="lineInstruction">Click two points on the frame below to draw a counting line and compute IN / OUT crossings.</p>
-          </div>
-          <div class="results-actions">
-            <button class="btn btn-secondary btn-sm" id="redrawLineBtn" type="button">Redraw Line</button>
-            <button class="btn btn-secondary btn-sm" id="clearLineBtn" type="button">Clear</button>
-          </div>
-        </div>
-
-        <div class="entry-exit-layout">
-          <div class="canvas-frame-wrap">
-            <canvas id="entryExitCanvas" class="clickable-canvas"></canvas>
-          </div>
-
-          <div class="entry-exit-stats">
-            <div class="io-kpi-row">
-              <div class="meta-item io-in">
-                <span class="meta-label">IN Count</span>
-                <span class="stat-number" id="ioInCount">0</span>
-              </div>
-              <div class="meta-item io-out">
-                <span class="meta-label">OUT Count</span>
-                <span class="stat-number" id="ioOutCount">0</span>
-              </div>
-              <div class="meta-item">
-                <span class="meta-label">Net Flow</span>
-                <span class="stat-number" id="ioNetCount">0</span>
+        <!-- ==================== 1. DASHBOARD VIEW ==================== -->
+        <section id="view-home" class="view active">
+          <!-- Welcome Hero Banner -->
+          <div class="welcome-banner card">
+            <div class="welcome-copy">
+              <h1>Welcome back, Aditya! <span class="wave-emoji" aria-hidden="true">👋</span></h1>
+              <p class="welcome-sub">Real-Time Traffic Monitoring &amp; Vehicle Tracking</p>
+              <div class="welcome-cta-row">
+                <button class="btn btn-primary" id="heroUploadBtn" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  Upload Video
+                </button>
+                <button class="btn btn-secondary" id="heroHistoryBtn" type="button">View History</button>
               </div>
             </div>
-
-            <h4 class="mt-sm">IN / OUT by Class</h4>
-            <div class="table-responsive">
-              <table class="history-table">
-                <thead>
-                  <tr>
-                    <th>Class</th>
-                    <th>IN</th>
-                    <th>OUT</th>
-                    <th>Net</th>
-                  </tr>
-                </thead>
-                <tbody id="ioClassTableBody">
-                  <tr><td colspan="4" class="empty-cell">Draw a line on the frame to compute crossings.</td></tr>
-                </tbody>
-              </table>
+            <div class="welcome-art" aria-hidden="true">
+              <svg class="skyline-svg" viewBox="0 0 420 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="skyGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#c7d2fe" stop-opacity="0.35"/>
+                    <stop offset="100%" stop-color="#6366f1" stop-opacity="0.25"/>
+                  </linearGradient>
+                  <linearGradient id="roadGrad" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stop-color="#6366f1" stop-opacity="0.1"/>
+                    <stop offset="50%" stop-color="#312e81" stop-opacity="0.55"/>
+                    <stop offset="100%" stop-color="#1e1b4b" stop-opacity="0.75"/>
+                  </linearGradient>
+                </defs>
+                <!-- Skyline silhouettes -->
+                <path d="M40 120V68h22v52M70 120V44h28v76M104 120V58h18v62M128 120V26h26v94M160 120V50h22v70M188 120V38h30v82M224 120V60h20v60M250 120V32h28v88M286 120V54h22v66" fill="#6366f1" fill-opacity="0.18"/>
+                <path d="M134 26h14v94h-14zM194 38h18v82h-18zM256 32h16v88h-16z" fill="#4f46e5" fill-opacity="0.22"/>
+                <!-- Highway perspective -->
+                <path d="M0 150L165 106h95l160 44H0z" fill="url(#roadGrad)"/>
+                <line x1="212" y1="108" x2="212" y2="148" stroke="#e0e7ff" stroke-width="2" stroke-dasharray="6 6" opacity="0.65"/>
+                <!-- Stylized vehicle headlights / cars -->
+                <rect x="148" y="118" width="24" height="10" rx="3" fill="#4f46e5"/>
+                <circle cx="154" cy="126" r="2" fill="#e0e7ff"/>
+                <circle cx="166" cy="126" r="2" fill="#e0e7ff"/>
+                <rect x="234" y="124" width="30" height="12" rx="4" fill="#1e1b4b"/>
+                <circle cx="242" cy="133" r="2.3" fill="#fbbf24"/>
+                <circle cx="256" cy="133" r="2.3" fill="#fbbf24"/>
+              </svg>
+              <div class="welcome-tagline">
+                <span>Smarter Roads,</span>
+                <span>Safer Tomorrow</span>
+              </div>
             </div>
-            <div class="table-responsive mt-sm" style="max-height: 180px; overflow-y: auto;">
-              <table class="history-table">
-                <thead>
-                  <tr><th>Frame / Time</th><th>Track</th><th>Class</th><th>Dir</th></tr>
-                </thead>
-                <tbody id="lineEventsTableBody">
-                  <tr><td colspan="4" class="empty-cell">No crossing events yet.</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Advanced Interactive Zone Editor -->
-      <div class="card mt-lg">
-        <div class="card-header-row">
-          <div>
-            <h3>Advanced Interactive Zone Editor</h3>
-            <p class="muted-note" id="zoneToolHint">Click to place polygon vertices; double-click or click 'Finish Polygon' to complete.</p>
-          </div>
-          <div class="results-actions">
-            <button class="btn btn-secondary btn-sm" id="zoneUndoBtn" type="button" disabled>Undo</button>
-            <button class="btn btn-secondary btn-sm" id="zoneRedoBtn" type="button" disabled>Redo</button>
-            <button class="btn btn-secondary btn-sm" id="zoneExportBtn" type="button">Export JSON</button>
-            <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
-              Import JSON
-              <input type="file" id="zoneImportInput" accept=".json,application/json" hidden />
-            </label>
-            <button class="btn btn-secondary btn-sm" id="zoneClearAllBtn" type="button">Clear All</button>
-          </div>
-        </div>
-
-        <div class="zone-toolbar">
-          <button class="btn btn-secondary btn-sm zone-tool-btn active" data-tool="polygon" type="button">Polygon</button>
-          <button class="btn btn-secondary btn-sm zone-tool-btn" data-tool="rectangle" type="button">Rectangle</button>
-          <button class="btn btn-secondary btn-sm zone-tool-btn" data-tool="line" type="button">Line (IN/OUT)</button>
-          <button class="btn btn-secondary btn-sm zone-tool-btn" data-tool="select" type="button">Select / Edit Vertices</button>
-          <button class="btn btn-primary btn-sm" id="zoneFinishPolyBtn" type="button">Finish Polygon</button>
-          <button class="btn btn-primary btn-sm" id="zoneComputeBtn" type="button">Compute Zone Stats</button>
-        </div>
-
-        <div class="zone-editor-layout mt-sm">
-          <div class="canvas-frame-wrap">
-            <canvas id="zoneEditorCanvas" class="clickable-canvas"></canvas>
           </div>
 
-          <div class="zone-sidebar">
-            <div class="zone-props-box">
-              <label class="field-group">
-                <span>Zone Name</span>
-                <input type="text" id="zoneNameInput" class="search-input" placeholder="e.g. Entrance Zone" />
-              </label>
-              <label class="field-group">
-                <span>Color</span>
-                <input type="color" id="zoneColorInput" value="#22c55e" />
-              </label>
-              <div class="field-group">
-                <span>Optional Class Filter (empty = all)</span>
-                <div class="class-filter-grid" id="zoneClassFilterGroup">
-                  <label><input type="checkbox" value="person" /> person</label>
-                  <label><input type="checkbox" value="car" /> car</label>
-                  <label><input type="checkbox" value="bicycle" /> bicycle</label>
-                  <label><input type="checkbox" value="motorcycle" /> motorcycle</label>
-                  <label><input type="checkbox" value="bus" /> bus</label>
-                  <label><input type="checkbox" value="truck" /> truck</label>
+          <!-- 5 KPI Summary Cards -->
+          <div class="kpi-row">
+            <article class="card kpi-card">
+              <div class="kpi-icon kpi-purple" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 17h14v-5l-2-5H7L5 12v5z"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>
+              </div>
+              <div class="kpi-body">
+                <span class="kpi-label">Total Vehicles</span>
+                <div class="kpi-value-row">
+                  <strong class="kpi-value" id="dashTotalVehicles">0</strong>
+                  <span class="kpi-trend trend-up" id="dashVehiclesTrend">Live</span>
                 </div>
               </div>
-              <div class="results-actions mt-sm">
-                <button class="btn btn-secondary btn-sm" id="zoneUpdatePropsBtn" type="button" disabled>Update Selected</button>
-                <button class="btn btn-secondary btn-sm" id="zoneDuplicateBtn" type="button" disabled>Duplicate</button>
-                <button class="btn btn-secondary btn-sm" id="zoneDeleteBtn" type="button" disabled>Delete</button>
+            </article>
+
+            <article class="card kpi-card">
+              <div class="kpi-icon kpi-green" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="3"/><path d="M6 21v-2a6 6 0 0 1 12 0v2"/></svg>
               </div>
-            </div>
+              <div class="kpi-body">
+                <span class="kpi-label">Humans</span>
+                <div class="kpi-value-row">
+                  <strong class="kpi-value" id="dashHumans">0</strong>
+                  <span class="kpi-trend trend-up" id="dashHumansTrend">Tracked</span>
+                </div>
+              </div>
+            </article>
 
-            <h4 class="mt-sm">Saved Zones</h4>
-            <div id="zoneSavedList" class="zone-saved-list"></div>
+            <article class="card kpi-card">
+              <div class="kpi-icon kpi-orange" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5.5" cy="17.5" r="2.5"/><circle cx="18.5" cy="17.5" r="2.5"/><path d="M8 17.5h5l3-6h-4l-2 3H6"/></svg>
+              </div>
+              <div class="kpi-body">
+                <span class="kpi-label">Motorcycles</span>
+                <div class="kpi-value-row">
+                  <strong class="kpi-value" id="dashMotorcycles">0</strong>
+                  <span class="kpi-trend trend-amber" id="dashMotorcyclesTrend">2W</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="card kpi-card">
+              <div class="kpi-icon kpi-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="14" rx="2"/><line x1="4" y1="12" x2="20" y2="12"/><circle cx="7.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/></svg>
+              </div>
+              <div class="kpi-body">
+                <span class="kpi-label">Buses</span>
+                <div class="kpi-value-row">
+                  <strong class="kpi-value" id="dashBuses">0</strong>
+                  <span class="kpi-trend trend-blue" id="dashBusesTrend">Transit</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="card kpi-card">
+              <div class="kpi-icon kpi-slate" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="13" height="10" rx="1"/><path d="M15 10h4l3 3v4h-7v-7z"/><circle cx="6" cy="18" r="1.5"/><circle cx="18" cy="18" r="1.5"/></svg>
+              </div>
+              <div class="kpi-body">
+                <span class="kpi-label">Trucks</span>
+                <div class="kpi-value-row">
+                  <strong class="kpi-value" id="dashTrucks">0</strong>
+                  <span class="kpi-trend trend-neutral" id="dashTrucksTrend">Heavy</span>
+                </div>
+              </div>
+            </article>
           </div>
-        </div>
 
-        <div class="stats-grid mt-sm" id="zoneStatsCards"></div>
+          <!-- Middle 3-Panel Row: Live Detection Video | Analytics Overview | Processing Status -->
+          <div class="dashboard-mid-grid">
+            <article class="card dash-video-card">
+              <div class="card-header-row">
+                <h3 class="card-title-icon">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><rect x="2" y="5" width="15" height="14" rx="2"/><polygon points="22 7 17 12 22 17 22 7"/></svg>
+                  Live Detection Video
+                </h3>
+                <span class="live-badge" id="dashLiveBadge"><span class="live-dot"></span> Live</span>
+              </div>
+              <div class="dash-video-frame" id="dashVideoFrame">
+                <video id="dashLiveVideo" controls playsinline preload="metadata" class="hidden"></video>
+                <div id="dashVideoPlaceholder" class="dash-video-empty">
+                  <p>No completed video loaded yet.</p>
+                  <button class="btn btn-primary btn-sm" id="dashEmptyUploadBtn" type="button">Upload or Load Sample</button>
+                </div>
+              </div>
+            </article>
 
-        <div class="analytics-two-col mt-sm">
-          <div>
-            <h4>Zone Statistics &amp; Dwell Time</h4>
-            <div class="table-responsive">
-              <table class="history-table">
-                <thead>
-                  <tr>
-                    <th>Zone</th>
-                    <th>Type</th>
-                    <th>Entries</th>
-                    <th>Exits</th>
-                    <th>Unique</th>
-                    <th>Peak Occ.</th>
-                    <th>Dwell (Avg / Max)</th>
-                  </tr>
-                </thead>
-                <tbody id="zoneStatsTableBody">
-                  <tr><td colspan="7" class="empty-cell">No zones computed yet.</td></tr>
+            <article class="card dash-chart-card">
+              <div class="card-header-row">
+                <h3>Analytics Overview</h3>
+                <select id="dashRangeSelect" class="compact-select" aria-label="Analytics timeframe">
+                  <option value="latest">Latest Video</option>
+                  <option value="history">Recent Jobs</option>
+                </select>
+              </div>
+              <div class="chart-box dash-chart-box">
+                <canvas id="dashOverviewChart"></canvas>
+              </div>
+            </article>
+
+            <article class="card dash-status-card">
+              <div class="card-header-row">
+                <h3>Processing Status</h3>
+              </div>
+              <div class="status-ring-wrap">
+                <svg class="status-ring" viewBox="0 0 120 120" aria-hidden="true">
+                  <circle class="status-ring-track" cx="60" cy="60" r="48" />
+                  <circle class="status-ring-fill" id="dashStatusRingFill" cx="60" cy="60" r="48" stroke-dasharray="301.59" stroke-dashoffset="0" />
+                </svg>
+                <div class="status-ring-center">
+                  <strong id="dashStatusPct">0%</strong>
+                </div>
+              </div>
+              <div class="status-pill-row">
+                <span class="status-pill-ok" id="dashStatusLabel">Ready to Analyze</span>
+              </div>
+              <p class="status-subtime" id="dashStatusDuration">Upload a clip to begin</p>
+            </article>
+          </div>
+
+          <!-- Recent Activity -->
+          <article class="card recent-activity-card">
+            <div class="card-header-row">
+              <h3 class="card-title-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="14" y2="13"/></svg>
+                Recent Activity
+              </h3>
+              <button class="text-link-btn" id="dashViewAllBtn" type="button">View All &rarr;</button>
+            </div>
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Recent analysis jobs">
+              <table class="vt-table">
+                <tbody id="dashRecentBody">
+                  <tr><td colspan="5" class="empty-cell">No recent jobs yet. Upload a video to start tracking.</td></tr>
                 </tbody>
               </table>
             </div>
-          </div>
-          <div>
-            <h4>Zone Occupancy Over Time</h4>
-            <div class="chart-box"><canvas id="zoneOccupancyChart"></canvas></div>
-          </div>
-        </div>
+          </article>
+        </section>
 
-        <div class="mt-sm">
-          <h4>Zone Events (Click any row to seek video)</h4>
-          <div class="table-responsive" style="max-height: 220px; overflow-y: auto;">
-            <table class="history-table">
-              <thead>
-                <tr>
-                  <th>Time / Frame</th>
-                  <th>Track ID</th>
-                  <th>Class</th>
-                  <th>Zone</th>
-                  <th>Event</th>
-                </tr>
-              </thead>
-              <tbody id="zoneEventsTableBody">
-                <tr><td colspan="5" class="empty-cell">No zone crossings or entries recorded.</td></tr>
-              </tbody>
-            </table>
+               <!-- ==================== 2. UPLOAD VIDEO VIEW ==================== -->
+        <section id="view-upload" class="view hidden">
+          <div class="page-head">
+            <div>
+              <h2>Upload &amp; Analyze Video</h2>
+              <p>Drag and drop your video or choose a file to start analysis</p>
+            </div>
           </div>
-        </div>
-      </div>
 
-      <!-- Vehicles & Number Plates (ANPR) Table -->
-      <div class="card mt-lg" id="vehiclesPlatesCard">
-        <div class="card-header-row">
-          <div>
-            <h3>Vehicles &amp; Plates</h3>
-            <p class="muted-note">Vehicle-level plate text is not read in this detection-only phase.</p>
-          </div>
-          <input type="search" id="plateSearchInput" class="search-input" placeholder="Search by plate number, ID, or vehicle type..." aria-label="Search vehicles and plates" />
-        </div>
-        <div class="table-responsive">
-          <table class="history-table">
-            <thead>
-              <tr>
-                <th>Vehicle ID</th>
-                <th>Type</th>
-                <th>View</th>
-                <th>Plate Text</th>
-                <th>Confidence</th>
-                <th>Plate Crop</th>
-                <th>First / Last Seen</th>
-                <th>Time on Screen</th>
-              </tr>
-            </thead>
-            <tbody id="vehiclesPlatesTableBody">
-              <tr><td colspan="8" class="empty-cell">No tracked vehicles loaded.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+          <div class="upload-split-grid">
+            <!-- Left: Dropzone, Metadata, Progress, Formats -->
+            <div class="upload-left-col">
+              <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Drop video file here or click to browse">
+                <input type="file" id="fileInput" accept=".mp4,.avi,.mov,video/mp4,video/x-msvideo,video/quicktime" hidden />
+                <div class="dropzone-cloud" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor" width="44" height="44"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+                </div>
+                <p class="dropzone-title">Drag &amp; Drop Video Here</p>
+                <span class="btn btn-primary btn-sm dropzone-cta">or choose file</span>
+                <p class="dropzone-hint">Supports: MP4, AVI, MOV &bull; Max Size: 100 MB &bull; Max Duration: 2 min</p>
+              </div>
 
-      <section class="card mt-lg" id="aiRecoverySection">
-        <div class="card-header-row">
-          <div>
-            <h3>AI Low-Quality Video Recovery</h3>
-            <p class="muted-note">Local quality analysis, original and enhanced plate crops, OCR candidates, and human review.</p>
-          </div>
-          <span class="badge" id="recoveryEnhancementStatus">Enhancement status unavailable</span>
-        </div>
-        <div class="recovery-quality-grid">
-          <div class="meta-item">
-            <span class="meta-label">Quality score</span>
-            <span class="meta-value" id="recoveryQualityScore">-</span>
-          </div>
-          <div class="meta-item">
-            <span class="meta-label">Detected issues</span>
-            <span class="meta-value" id="recoveryQualityIssues">-</span>
-          </div>
-          <div class="meta-item recovery-recommendation">
-            <span class="meta-label">Recommendation</span>
-            <span class="meta-value" id="recoveryQualityRecommendation">-</span>
-          </div>
-        </div>
-        <p class="muted-note mt-sm" id="recoveryQualityRates"></p>
-        <div class="recovery-video-grid mt-sm">
-          <div>
-            <h4>Original video</h4>
-            <video id="recoveryOriginalVideo" controls playsinline preload="metadata"></video>
-          </div>
-          <div class="recovery-enhanced-video-note">
-            <h4>Enhanced video</h4>
-            <p class="muted-note">Full-video enhancement is not generated. Only selected plate crops are enhanced locally.</p>
-          </div>
-        </div>
-        <p class="recovery-safety-note mt-sm"><strong>Enhanced images are AI-assisted and are not evidence. Verify the original.</strong></p>
-        <div class="table-responsive mt-sm">
-          <table class="history-table">
-            <thead>
-              <tr>
-                <th>Track / Type</th>
-                <th>Original / Enhanced crop</th>
-                <th>Final plate / confidence</th>
-                <th>Status</th>
-                <th>Review</th>
-              </tr>
-            </thead>
-            <tbody id="recoveryVehiclesBody">
-              <tr><td colspan="5" class="empty-cell">Recovery results will appear after analysis.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+              <!-- Upload validation spinner -->
+              <div class="spinner-row hidden" id="uploadSpinner">
+                <div class="spinner"></div>
+                <span>Uploading and validating video metadata...</span>
+                <button class="btn btn-danger btn-sm" id="cancelUploadBtn" type="button">Cancel Upload</button>
+              </div>
 
-      <div class="card mt-lg" id="numberPlateDetectionCard">
-        <div class="card-header-row">
-          <div>
-            <h3>Number Plate Detection</h3>
-            <p class="muted-note">Stable Plate IDs, vehicle association, saved crops, confidence, and frame-by-frame detection history. Registration text is not processed.</p>
+              <!-- File metadata preview -->
+              <div class="metadata-panel hidden" id="metadataPanel">
+                <div class="card-header-row">
+                  <h3>Video Ready for Analysis</h3>
+                  <button class="btn btn-secondary btn-sm" id="resetUploadBtn" type="button">Choose Another File</button>
+                </div>
+                <div class="meta-grid">
+                  <div class="meta-item"><span class="meta-label">Filename</span><span class="meta-value" id="metaFilename">-</span></div>
+                  <div class="meta-item"><span class="meta-label">File Size</span><span class="meta-value" id="metaSize">-</span></div>
+                  <div class="meta-item"><span class="meta-label">Duration</span><span class="meta-value" id="metaDuration">-</span></div>
+                  <div class="meta-item"><span class="meta-label">Resolution</span><span class="meta-value" id="metaResolution">-</span></div>
+                </div>
+                <div class="recovery-upload-quality hidden" id="uploadQualityReport">
+                  <strong>Video quality report</strong>
+                  <p id="uploadQualityText" class="muted-note"></p>
+                </div>
+              </div>
+
+              <!-- Background processing progress -->
+              <div class="progress-panel hidden" id="progressPanel">
+                <div class="progress-header">
+                  <div class="spinner-inline">
+                    <div class="spinner"></div>
+                    <strong id="progressStatusTitle">Processing Video...</strong>
+                  </div>
+                  <span class="progress-pct" id="progressPctText">0%</span>
+                </div>
+                <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressTrack">
+                  <div class="progress-fill" id="progressFill" style="width: 0%;"></div>
+                </div>
+                <div class="progress-footer">
+                  <p class="progress-msg" id="progressMsg">Initializing...</p>
+                  <button class="btn btn-danger btn-sm" id="cancelProcessingBtn" type="button">Cancel Processing</button>
+                </div>
+              </div>
+
+              <!-- Supported Formats -->
+              <div class="upload-formats">
+                <h3>Supported Formats</h3>
+                <div class="format-cards-row">
+                  <div class="format-tile"><span class="format-badge fmt-mp4">MP4</span><small>H.264 / MPEG-4</small></div>
+                  <div class="format-tile"><span class="format-badge fmt-avi">AVI</span><small>Audio Video Interleave</small></div>
+                  <div class="format-tile"><span class="format-badge fmt-mov">MOV</span><small>QuickTime Movie</small></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Analysis Settings -->
+            <aside class="analysis-settings-card">
+              <h3>Analysis Settings</h3>
+
+              <label class="field-group">
+                <span>Detection Model</span>
+                <select id="modelSelect">
+                  <option value="yolov8n" selected>YOLOv8n</option>
+                </select>
+              </label>
+
+              <label class="field-group">
+                <span>Tracker</span>
+                <select id="trackerSelect">
+                  <option value="botsort" selected>BoT-SORT</option>
+                </select>
+              </label>
+
+              <div class="field-group">
+                <div class="slider-label-row">
+                  <span>Confidence Threshold</span>
+                  <strong class="slider-readout" id="confSliderReadout">0.25</strong>
+                </div>
+                <input type="range" id="confRangeInput" min="0.10" max="0.80" step="0.05" value="0.25" class="brand-range" aria-label="Confidence threshold slider" />
+                <select id="confSelect" class="hidden" aria-hidden="true">
+                  <option value="0.20">0.20</option>
+                  <option value="0.25" selected>0.25</option>
+                  <option value="0.35">0.35</option>
+                  <option value="0.50">0.50</option>
+                </select>
+                <p class="muted-note">Lower finds more objects, with more false matches.</p>
+              </div>
+
+              <div class="settings-two-col">
+                <label class="field-group">
+                  <span>Frame Skip</span>
+                  <select id="frameSkipSelect">
+                    <option value="1">1 (Every frame)</option>
+                    <option value="2" selected>2 (Recommended)</option>
+                    <option value="3">3 (~3x faster)</option>
+                  </select>
+                </label>
+                <label class="field-group">
+                  <span>Resolution</span>
+                  <select id="imgszSelect">
+                    <option value="480" selected>480px (Fast)</option>
+                    <option value="640">640px (Detail)</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="settings-checks">
+                <label class="brand-check"><input type="checkbox" id="enableHeatmapCheck" checked /><span>Heatmap</span></label>
+                <label class="brand-check"><input type="checkbox" id="enableZonesCheck" checked /><span>Zone Detection</span></label>
+                <label class="brand-check"><input type="checkbox" id="automaticEnhancementToggle" checked /><span>Automatic AI Enhancement</span></label>
+              </div>
+              <p class="muted-note">Enhancement creates local OCR candidates only; it never replaces or proves the original plate reading.</p>
+
+              <button class="btn btn-primary btn-full" id="startAnalysisBtn" type="button">Start Analysis &rarr;</button>
+            </aside>
           </div>
-          <input type="search" id="plateDetectionSearchInput" class="search-input" placeholder="Search Plate ID or Vehicle ID..." aria-label="Search number plate detection history" />
-        </div>
-        <div class="table-responsive">
-          <table class="history-table">
-            <thead>
-              <tr>
-                <th>Plate ID</th>
-                <th>Vehicle ID</th>
-                <th>Latest Crop</th>
-                <th>Confidence</th>
-                <th>Detection History</th>
-              </tr>
-            </thead>
-            <tbody id="plateDetectionTableBody">
-              <tr><td colspan="5" class="empty-cell">No plate detections loaded.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
 
-      <!-- Searchable Tracking Table -->
-      <div class="card mt-lg">
-        <div class="card-header-row">
-          <div>
-            <h3>Object Tracking Table</h3>
-            <p class="muted-note">Searchable per-object movement summary (displacement &amp; path length in pixels).</p>
+          <!-- Sample Videos -->
+          <article class="card upload-samples">
+            <h3>Sample Videos</h3>
+            <p class="muted-note">No video handy? Pick one to try the analysis.</p>
+            <div class="examples-row">
+              <button class="example-thumb-btn" data-sample="/samples/person-bicycle-car-detection.mp4" data-filename="person-bicycle-car-detection.mp4" type="button">
+                <span class="example-preview ex-1" aria-hidden="true">&#9654;</span>
+                <span class="example-caption">City Street (Person, Bicycle &amp; Car)</span>
+              </button>
+              <button class="example-thumb-btn" data-sample="/samples/person-bicycle-car-detection.mp4" data-filename="traffic-demo-clip.mp4" type="button">
+                <span class="example-preview ex-2" aria-hidden="true">&#9654;</span>
+                <span class="example-caption">Traffic Flow Demo</span>
+              </button>
+              <button class="example-thumb-btn" data-sample="/samples/person-bicycle-car-detection.mp4" data-filename="intersection-sample.mp4" type="button">
+                <span class="example-preview ex-3" aria-hidden="true">&#9654;</span>
+                <span class="example-caption">Multi-Object Benchmark</span>
+              </button>
+            </div>
+          </article>
+        </section>
+
+        <!-- ==================== 3. ANALYSIS RESULTS VIEW ==================== -->
+        <section id="view-results" class="view hidden">
+          <div class="page-head results-header">
+            <div>
+              <h2>Analysis Results</h2>
+              <p id="resultsSubtitle">Detailed results and insights from your video</p>
+            </div>
+            <div class="results-actions">
+              <a class="btn btn-secondary" id="downloadPdfBtn" href="#" download>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                Export Report (PDF)
+              </a>
+              <a class="btn btn-primary" id="downloadCsvBtn" href="#" download>Download CSV</a>
+              <a class="btn btn-secondary" id="downloadJsonBtn" href="#" download>Download JSON</a>
+              <a class="btn btn-secondary" id="downloadVideoBtn" href="#" download>Download MP4</a>
+              <button class="btn btn-secondary" id="resultsNewUploadBtn" type="button">New Upload</button>
+            </div>
           </div>
-          <input type="search" id="trackingSearchInput" class="search-input" placeholder="Search ID, class, plate, or direction..." aria-label="Search tracking table" />
-        </div>
-        <div class="table-responsive">
-          <table class="history-table">
-            <thead>
-              <tr>
-                <th>Track ID</th>
-                <th>Class</th>
-                <th>Category</th>
-                <th>Plate</th>
-                <th>Frames</th>
-                <th>Net Disp. (pixels)</th>
-                <th>Path Length (pixels)</th>
-                <th>Direction</th>
-                <th>Confidence</th>
-                <th>Inspect</th>
-              </tr>
-            </thead>
-            <tbody id="trackingTableBody">
-              <tr><td colspan="10" class="empty-cell">No tracking records loaded.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
 
-    <!-- HISTORY VIEW -->
-    <section id="view-history" class="view hidden">
-      <div class="section-header results-header">
-        <div>
-          <h2>Analysis History</h2>
-          <p>Recent video jobs stored in PostgreSQL (metadata, status, and summaries)</p>
-        </div>
-        <button class="btn btn-secondary" id="refreshHistoryBtn" type="button">Refresh</button>
-      </div>
+          <div class="alert alert-info hidden" id="noDetectionsBanner">
+            <strong>Notice:</strong> <span id="noDetectionsText"></span>
+          </div>
 
-      <div class="card">
-        <div class="spinner-row hidden" id="historySpinner">
-          <div class="spinner"></div>
-          <span>Loading history...</span>
-        </div>
-        <div class="table-responsive">
-          <table class="history-table">
-            <thead>
-              <tr>
-                <th>Filename</th>
-                <th>Status</th>
-                <th>Duration / Size</th>
-                <th>Unique Objects</th>
-                <th>Created</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody id="historyTableBody">
-              <tr>
-                <td colspan="6" class="empty-cell">No jobs recorded yet.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  </main>
+          <!-- Hidden legacy stat counters kept synced for compatibility -->
+          <span class="hidden" id="statTotalObjects">0</span>
+          <span class="hidden" id="statAnimals">0</span>
+          <span class="hidden" id="statVehicles">0</span>
+
+          <div class="results-split-card card">
+            <!-- Left: Video + Scrubber Filmstrip -->
+            <div class="results-video-col">
+              <div class="video-wrapper" id="videoWrapper">
+                <video id="resultVideoPlayer" controls playsinline preload="metadata"></video>
+                <canvas id="videoOverlayCanvas" class="video-overlay-canvas"></canvas>
+              </div>
+              <div class="timeline-bar-wrap mt-sm">
+                <div class="timeline-track" id="eventTimelineTrack" title="Click markers or bar to seek">
+                  <div class="timeline-playhead" id="eventTimelinePlayhead"></div>
+                  <div class="timeline-tooltip hidden" id="eventTimelineTooltip"></div>
+                </div>
+                <div class="timeline-caption-row">
+                  <small class="muted-note">Event timeline: click markers to seek &bull; Shortcuts: &larr;/&rarr; = &plusmn;1s, ,/. = &plusmn;1 frame</small>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Tabbed Insights Panel -->
+            <div class="results-tabs-col">
+              <div class="vt-tablist" focusgroup="tablist nomemory" role="tablist" aria-label="Results sections" id="resultsTablist">
+                <button type="button" role="tab" class="vt-tab" id="resTabOverview" aria-selected="true" focusgroupstart data-tab-panel="resPanelOverview">Overview</button>
+                <button type="button" role="tab" class="vt-tab" id="resTabDetails" aria-selected="false" data-tab-panel="resPanelDetails">Tracking Details</button>
+                <button type="button" role="tab" class="vt-tab" id="resTabHeatmap" aria-selected="false" data-tab-panel="resPanelHeatmap">Heatmap</button>
+                <button type="button" role="tab" class="vt-tab" id="resTabTrajectory" aria-selected="false" data-tab-panel="resPanelTrajectory">Trajectory</button>
+              </div>
+
+              <!-- Tab 1: Overview -->
+              <div role="tabpanel" aria-labelledby="resTabOverview" id="resPanelOverview" tabindex="0">
+                <div class="res-kpi-strip">
+                  <div class="res-mini-kpi"><span>Vehicles</span><strong id="resKpiVehicles">0</strong></div>
+                  <div class="res-mini-kpi"><span>Humans</span><strong id="statHumans">0</strong></div>
+                  <div class="res-mini-kpi"><span>Motorcycles</span><strong id="statMotorcycles">0</strong></div>
+                  <div class="res-mini-kpi"><span>Buses</span><strong id="statBuses">0</strong></div>
+                  <div class="res-mini-kpi"><span>Trucks</span><strong id="statTrucks">0</strong></div>
+                </div>
+                <span class="hidden" id="statCars">0</span>
+
+                <div class="res-overview-subgrid">
+                  <div class="subpanel">
+                    <h4>Vehicle Distribution</h4>
+                    <div class="doughnut-wrap">
+                      <div class="doughnut-canvas-box">
+                        <canvas id="vehicleDistributionChart"></canvas>
+                        <div class="doughnut-center">
+                          <strong id="doughnutTotalLabel">0</strong>
+                          <span>Total</span>
+                        </div>
+                      </div>
+                      <ul class="doughnut-legend" id="vehicleDistLegend"></ul>
+                    </div>
+                  </div>
+                  <div class="subpanel">
+                    <h4>Details</h4>
+                    <dl class="detail-list" id="videoDetailsList"></dl>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tab 2: Tracking Details -->
+              <div role="tabpanel" aria-labelledby="resTabDetails" id="resPanelDetails" hidden="until-found">
+                <div class="subpanel">
+                  <h4>Per-Class Unique Counts</h4>
+                  <div id="classBreakdownList" class="class-list"></div>
+                </div>
+                <div class="subpanel mt-sm">
+                  <h4>Unique Track IDs</h4>
+                  <p class="id-list-box" id="trackIdListBox">-</p>
+                </div>
+                <div class="mt-sm">
+                  <button class="btn btn-primary btn-sm" id="jumpToTrackingTablesBtn" type="button">Open Full Tracking &amp; ANPR Tables &rarr;</button>
+                </div>
+              </div>
+
+              <!-- Tab 3: Heatmap -->
+              <div role="tabpanel" aria-labelledby="resTabHeatmap" id="resPanelHeatmap" hidden="until-found">
+                <div class="card-header-row">
+                  <h4>Movement Density Heatmap</h4>
+                  <a class="btn btn-secondary btn-sm" id="downloadHeatmapBtn" href="#" download>Save Heatmap</a>
+                </div>
+                <div class="heatmap-wrap mt-sm">
+                  <img id="heatmapImage" alt="Movement density heatmap overlay" />
+                </div>
+              </div>
+
+              <!-- Tab 4: Trajectory -->
+              <div role="tabpanel" aria-labelledby="resTabTrajectory" id="resPanelTrajectory" hidden="until-found">
+                <div class="prediction-panel">
+                  <div class="card-header-row">
+                    <h4>Object Trajectory Prediction (Estimate)</h4>
+                    <label class="toggle-inline">
+                      <input type="checkbox" id="predictionToggle" checked />
+                      <span>Show Overlay</span>
+                    </label>
+                  </div>
+                  <div class="prediction-controls mt-sm">
+                    <label class="field-group">
+                      <span>Track ID</span>
+                      <select id="predictionTrackSelect" class="inline-select"></select>
+                    </label>
+                    <label class="field-group">
+                      <span>Horizon: <strong id="predictionHorizonVal">2.0s</strong></span>
+                      <input type="range" id="predictionHorizonSlider" min="0.5" max="5.0" step="0.5" value="2.0" class="brand-range" />
+                    </label>
+                    <button class="btn btn-secondary btn-sm" id="refreshPredictionBtn" type="button">Predict</button>
+                  </div>
+                  <p class="muted-note mt-sm" id="predictionStatusText">Select a track ID to compute a short-term Kalman estimate in pixels.</p>
+                  <p class="alert alert-info hidden" id="predictionZoneAlert"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 4. ADVANCED ANALYTICS VIEW ==================== -->
+        <section id="view-analytics" class="view hidden">
+          <div class="page-head results-header">
+            <div>
+              <h2>Advanced Analytics</h2>
+              <p>Get deeper insights with interactive charts and data</p>
+            </div>
+            <div class="results-actions">
+              <select id="analyticsPeriodSelect" class="compact-select" aria-label="Analytics timeframe">
+                <option value="current">Current Video</option>
+                <option value="7d">Last 7 Days</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="vt-pill-tablist" focusgroup="tablist nomemory" role="tablist" aria-label="Analytics views" id="analyticsTablist">
+            <button type="button" role="tab" class="vt-pill-tab" id="anTabFlow" aria-selected="true" focusgroupstart data-tab-panel="anPanelFlow">Traffic Flow</button>
+            <button type="button" role="tab" class="vt-pill-tab" id="anTabTypes" aria-selected="false" data-tab-panel="anPanelTypes">Vehicle Types</button>
+            <button type="button" role="tab" class="vt-pill-tab" id="anTabMovement" aria-selected="false" data-tab-panel="anPanelMovement">Movement Analysis</button>
+            <button type="button" role="tab" class="vt-pill-tab" id="anTabDensity" aria-selected="false" data-tab-panel="anPanelDensity">Density Map</button>
+            <button type="button" role="tab" class="vt-pill-tab" id="anTabStats" aria-selected="false" data-tab-panel="anPanelStats">Statistics</button>
+          </div>
+
+          <!-- Analytics Tab 1: Traffic Flow -->
+          <div role="tabpanel" aria-labelledby="anTabFlow" id="anPanelFlow" tabindex="0">
+            <div class="analytics-three-col">
+              <article class="card">
+                <h3>Traffic Flow Trend</h3>
+                <div class="chart-box"><canvas id="timelineChart"></canvas></div>
+              </article>
+              <article class="card">
+                <div class="card-header-row">
+                  <h3>Movement Heatmap</h3>
+                  <button class="btn btn-secondary btn-sm" id="expandHeatmapBtn" type="button" aria-label="View full heatmap">Full View</button>
+                </div>
+                <div class="heatmap-wrap">
+                  <img id="analyticsHeatmapPreview" alt="Movement density heatmap preview" />
+                </div>
+              </article>
+              <article class="card">
+                <h3>Class Activity</h3>
+                <div class="chart-box"><canvas id="classBarChart"></canvas></div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Analytics Tab 2: Vehicle Types -->
+          <div role="tabpanel" aria-labelledby="anTabTypes" id="anPanelTypes" hidden="until-found">
+            <div class="analytics-two-col">
+              <article class="card">
+                <h3>Dominant Movement Directions</h3>
+                <div class="chart-box"><canvas id="directionChart"></canvas></div>
+              </article>
+              <article class="card">
+                <h3>Class Breakdown</h3>
+                <div id="analyticsClassBreakdownMirror" class="class-list">
+                  <p class="muted-note">Load a completed video in Results or History to populate class breakdowns.</p>
+                </div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Analytics Tab 3: Movement Analysis (Entry / Exit Line Counter) -->
+          <div role="tabpanel" aria-labelledby="anTabMovement" id="anPanelMovement" hidden="until-found">
+            <article class="card">
+              <div class="card-header-row">
+                <div>
+                  <h3>Entry / Exit Virtual Line Counter</h3>
+                  <p class="muted-note" id="lineInstruction">Click two points on the frame below to draw a counting line and compute IN / OUT crossings.</p>
+                </div>
+                <div class="results-actions">
+                  <button class="btn btn-secondary btn-sm" id="redrawLineBtn" type="button">Redraw Line</button>
+                  <button class="btn btn-secondary btn-sm" id="clearLineBtn" type="button">Clear</button>
+                </div>
+              </div>
+
+              <div class="entry-exit-layout">
+                <div class="canvas-frame-wrap">
+                  <canvas id="entryExitCanvas" class="clickable-canvas"></canvas>
+                </div>
+
+                <div class="entry-exit-stats">
+                  <div class="io-kpi-row">
+                    <div class="meta-item io-in"><span class="meta-label">IN Count</span><span class="stat-number" id="ioInCount">0</span></div>
+                    <div class="meta-item io-out"><span class="meta-label">OUT Count</span><span class="stat-number" id="ioOutCount">0</span></div>
+                    <div class="meta-item"><span class="meta-label">Net Flow</span><span class="stat-number" id="ioNetCount">0</span></div>
+                  </div>
+                  <h4 class="mt-sm">IN / OUT by Class</h4>
+                  <div class="table-responsive" tabindex="0" role="region" aria-label="IN OUT by class">
+                    <table class="vt-table">
+                      <thead><tr><th>Class</th><th>IN</th><th>OUT</th><th>Net</th></tr></thead>
+                      <tbody id="ioClassTableBody">
+                        <tr><td colspan="4" class="empty-cell">Draw a line on the frame to compute crossings.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="table-responsive mt-sm" style="max-height: 180px; overflow-y: auto;" tabindex="0" role="region" aria-label="Line crossing events">
+                    <table class="vt-table">
+                      <thead><tr><th>Frame / Time</th><th>Track</th><th>Class</th><th>Dir</th></tr></thead>
+                      <tbody id="lineEventsTableBody">
+                        <tr><td colspan="4" class="empty-cell">No crossing events yet.</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <!-- Analytics Tab 4: Density Map -->
+          <div role="tabpanel" aria-labelledby="anTabDensity" id="anPanelDensity" hidden="until-found">
+            <article class="card">
+              <div class="card-header-row">
+                <h3>High-Resolution Movement Density Map</h3>
+                <a class="btn btn-primary btn-sm" id="analyticsHeatmapDlMirror" href="#" download>Save Heatmap PNG</a>
+              </div>
+              <div class="heatmap-wrap mt-sm">
+                <img id="analyticsHeatmapFull" alt="Full movement density heatmap" />
+              </div>
+            </article>
+          </div>
+
+          <!-- Analytics Tab 5: Statistics -->
+          <div role="tabpanel" aria-labelledby="anTabStats" id="anPanelStats" hidden="until-found">
+            <article class="card">
+              <h3>Statistical Summary &amp; Exports</h3>
+              <dl class="detail-list mt-sm" id="analyticsStatsMirror"></dl>
+            </article>
+          </div>
+        </section>
+
+        <!-- ==================== 5. TRACKING & ANPR VIEW ==================== -->
+        <section id="view-tracking" class="view hidden">
+          <div class="page-head">
+            <div>
+              <h2>Object Tracking &amp; Number Plates</h2>
+              <p>Per-object trajectories, vehicle license plate detection, OCR recovery, and searchable tracking logs</p>
+            </div>
+          </div>
+
+          <!-- Track ID Movement Inspector -->
+          <article class="card">
+            <div class="card-header-row">
+              <h3>Track ID Movement Inspector</h3>
+              <div class="results-actions">
+                <select id="trackSelect" class="inline-select" aria-label="Select Track ID">
+                  <option value="">Select Track ID...</option>
+                </select>
+                <button class="btn btn-secondary btn-sm" id="jumpFirstAppearanceBtn" type="button">Jump to first appearance</button>
+              </div>
+            </div>
+            <p class="muted-note">Click any point on the trajectory path to seek the video to that frame.</p>
+            <div class="canvas-frame-wrap">
+              <canvas id="trackSnapshotCanvas" class="clickable-canvas"></canvas>
+            </div>
+            <div class="track-stats-grid mt-sm" id="selectedTrackStats">
+              <div class="meta-item"><span class="meta-label">Class</span><span class="meta-value" id="trkClass">-</span></div>
+              <div class="meta-item"><span class="meta-label">Frames</span><span class="meta-value" id="trkFrames">-</span></div>
+              <div class="meta-item"><span class="meta-label">Net Displacement</span><span class="meta-value" id="trkDisp">-</span></div>
+              <div class="meta-item"><span class="meta-label">Path Length</span><span class="meta-value" id="trkPath">-</span></div>
+              <div class="meta-item"><span class="meta-label">Direction</span><span class="meta-value" id="trkDir">-</span></div>
+              <div class="meta-item"><span class="meta-label">Avg Confidence</span><span class="meta-value" id="trkConf">-</span></div>
+            </div>
+          </article>
+
+          <!-- Vehicles & Plates -->
+          <article class="card mt-lg" id="vehiclesPlatesCard">
+            <div class="card-header-row">
+              <div>
+                <h3>Vehicles &amp; Plates</h3>
+                <p class="muted-note">Vehicle-level plate crops, confidence, and reading timestamps.</p>
+              </div>
+              <input type="search" id="plateSearchInput" class="search-input" placeholder="Search by plate number, ID, or vehicle type..." aria-label="Search vehicles and plates" />
+            </div>
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Vehicles and plates table">
+              <table class="vt-table">
+                <thead>
+                  <tr>
+                    <th>Vehicle ID</th><th>Type</th><th>View</th><th>Plate Text</th><th>Confidence</th><th>Plate Crop</th><th>First / Last Seen</th><th>Time on Screen</th>
+                  </tr>
+                </thead>
+                <tbody id="vehiclesPlatesTableBody">
+                  <tr><td colspan="8" class="empty-cell">No tracked vehicles loaded.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <!-- AI Low-Quality Video Recovery -->
+          <section class="card mt-lg" id="aiRecoverySection">
+            <div class="card-header-row">
+              <div>
+                <h3>AI Low-Quality Video Recovery</h3>
+                <p class="muted-note">Local quality analysis, original and enhanced plate crops, OCR candidates, and human review.</p>
+              </div>
+              <span class="badge" id="recoveryEnhancementStatus">Enhancement status unavailable</span>
+            </div>
+            <div class="recovery-quality-grid">
+              <div class="meta-item"><span class="meta-label">Quality score</span><span class="meta-value" id="recoveryQualityScore">-</span></div>
+              <div class="meta-item"><span class="meta-label">Detected issues</span><span class="meta-value" id="recoveryQualityIssues">-</span></div>
+              <div class="meta-item recovery-recommendation"><span class="meta-label">Recommendation</span><span class="meta-value" id="recoveryQualityRecommendation">-</span></div>
+            </div>
+            <p class="muted-note mt-sm" id="recoveryQualityRates"></p>
+            <div class="recovery-video-grid mt-sm">
+              <div>
+                <h4>Original video</h4>
+                <video id="recoveryOriginalVideo" controls playsinline preload="metadata"></video>
+              </div>
+              <div class="recovery-enhanced-video-note">
+                <h4>Enhanced video</h4>
+                <p class="muted-note">Full-video enhancement is not generated. Only selected plate crops are enhanced locally.</p>
+              </div>
+            </div>
+            <p class="recovery-safety-note mt-sm"><strong>Enhanced images are AI-assisted and are not evidence. Verify the original.</strong></p>
+            <div class="table-responsive mt-sm" tabindex="0" role="region" aria-label="Plate recovery review">
+              <table class="vt-table">
+                <thead>
+                  <tr><th>Track / Type</th><th>Original / Enhanced crop</th><th>Final plate / confidence</th><th>Status</th><th>Review</th></tr>
+                </thead>
+                <tbody id="recoveryVehiclesBody">
+                  <tr><td colspan="5" class="empty-cell">Recovery results will appear after analysis.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Number Plate Detection -->
+          <article class="card mt-lg" id="numberPlateDetectionCard">
+            <div class="card-header-row">
+              <div>
+                <h3>Number Plate Detection</h3>
+                <p class="muted-note">Stable Plate IDs, vehicle association, saved crops, confidence, and frame-by-frame detection history.</p>
+              </div>
+              <input type="search" id="plateDetectionSearchInput" class="search-input" placeholder="Search Plate ID or Vehicle ID..." aria-label="Search number plate detection history" />
+            </div>
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Number plate detection table">
+              <table class="vt-table">
+                <thead>
+                  <tr><th>Plate ID</th><th>Vehicle ID</th><th>Latest Crop</th><th>Confidence</th><th>Detection History</th></tr>
+                </thead>
+                <tbody id="plateDetectionTableBody">
+                  <tr><td colspan="5" class="empty-cell">No plate detections loaded.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <!-- Object Tracking Table -->
+          <article class="card mt-lg">
+            <div class="card-header-row">
+              <div>
+                <h3>Object Tracking Table</h3>
+                <p class="muted-note">Searchable per-object movement summary (displacement &amp; path length in pixels).</p>
+              </div>
+              <input type="search" id="trackingSearchInput" class="search-input" placeholder="Search ID, class, plate, or direction..." aria-label="Search tracking table" />
+            </div>
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Object tracking table">
+              <table class="vt-table">
+                <thead>
+                  <tr><th>Track ID</th><th>Class</th><th>Category</th><th>Plate</th><th>Frames</th><th>Net Disp. (pixels)</th><th>Path Length (pixels)</th><th>Direction</th><th>Confidence</th><th>Inspect</th></tr>
+                </thead>
+                <tbody id="trackingTableBody">
+                  <tr><td colspan="10" class="empty-cell">No tracking records loaded.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ==================== 6. ZONE EDITOR VIEW ==================== -->
+        <section id="view-zones" class="view hidden">
+          <div class="page-head results-header">
+            <div>
+              <h2>Zone Editor</h2>
+              <p id="zoneToolHint">Draw and manage detection zones on video</p>
+            </div>
+            <div class="results-actions">
+              <button class="btn btn-secondary btn-sm" id="zoneUndoBtn" type="button" disabled>Undo</button>
+              <button class="btn btn-secondary btn-sm" id="zoneRedoBtn" type="button" disabled>Redo</button>
+              <button class="btn btn-secondary btn-sm" id="zoneExportBtn" type="button">Export JSON</button>
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                Import JSON
+                <input type="file" id="zoneImportInput" accept=".json,application/json" hidden />
+              </label>
+              <button class="btn btn-danger-soft btn-sm" id="zoneClearAllBtn" type="button">Clear All</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="zone-toolbar">
+              <button class="btn btn-secondary btn-sm zone-tool-btn active" data-tool="polygon" type="button">Polygon</button>
+              <button class="btn btn-secondary btn-sm zone-tool-btn" data-tool="rectangle" type="button">Rectangle</button>
+              <button class="btn btn-secondary btn-sm zone-tool-btn" data-tool="line" type="button">Line (IN/OUT)</button>
+              <button class="btn btn-secondary btn-sm zone-tool-btn" data-tool="select" type="button">Select / Edit Vertices</button>
+              <button class="btn btn-primary btn-sm" id="zoneFinishPolyBtn" type="button">Finish Polygon</button>
+              <button class="btn btn-primary btn-sm" id="zoneComputeBtn" type="button">Compute Zone Stats</button>
+            </div>
+
+            <div class="zone-editor-layout mt-sm">
+              <div class="canvas-frame-wrap">
+                <canvas id="zoneEditorCanvas" class="clickable-canvas"></canvas>
+              </div>
+
+              <div class="zone-sidebar">
+                <div class="zone-props-box">
+                  <h3>Zone Settings</h3>
+                  <label class="field-group">
+                    <span>Zone Name</span>
+                    <input type="text" id="zoneNameInput" class="search-input" placeholder="e.g. Main Road Zone" />
+                  </label>
+                  <label class="field-group">
+                    <span>Color</span>
+                    <input type="color" id="zoneColorInput" value="#7c3aed" />
+                  </label>
+                  <div class="field-group">
+                    <span>Filter (Optional)</span>
+                    <select id="zoneFilterPreset" class="compact-select" aria-label="Quick object filter preset">
+                      <option value="custom">Custom / All Objects</option>
+                      <option value="vehicles">Vehicles Only</option>
+                      <option value="humans">Humans Only</option>
+                      <option value="all">All Classes</option>
+                    </select>
+                    <div class="class-filter-grid mt-xs" id="zoneClassFilterGroup">
+                      <label><input type="checkbox" value="person" /> person</label>
+                      <label><input type="checkbox" value="car" /> car</label>
+                      <label><input type="checkbox" value="bicycle" /> bicycle</label>
+                      <label><input type="checkbox" value="motorcycle" /> motorcycle</label>
+                      <label><input type="checkbox" value="bus" /> bus</label>
+                      <label><input type="checkbox" value="truck" /> truck</label>
+                    </div>
+                  </div>
+                  <div class="zone-btn-pair mt-sm">
+                    <button class="btn btn-primary btn-sm" id="zoneUpdatePropsBtn" type="button" disabled>Update Zone</button>
+                    <button class="btn btn-danger-soft btn-sm" id="zoneDeleteBtn" type="button" disabled>Delete</button>
+                  </div>
+                  <button class="btn btn-secondary btn-sm" id="zoneDuplicateBtn" type="button" disabled>Duplicate Zone</button>
+                </div>
+
+                <h4 class="mt-sm">Saved Zones</h4>
+                <div id="zoneSavedList" class="zone-saved-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stats-grid mt-lg" id="zoneStatsCards"></div>
+
+          <div class="analytics-two-col mt-lg">
+            <article class="card">
+              <h3>Zone Statistics &amp; Dwell Time</h3>
+              <div class="table-responsive mt-sm" tabindex="0" role="region" aria-label="Zone statistics table">
+                <table class="vt-table">
+                  <thead>
+                    <tr><th>Zone</th><th>Type</th><th>Entries</th><th>Exits</th><th>Unique</th><th>Peak Occ.</th><th>Dwell (Avg / Max)</th></tr>
+                  </thead>
+                  <tbody id="zoneStatsTableBody">
+                    <tr><td colspan="7" class="empty-cell">No zones computed yet.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </article>
+            <article class="card">
+              <h3>Zone Occupancy Over Time</h3>
+              <div class="chart-box mt-sm"><canvas id="zoneOccupancyChart"></canvas></div>
+            </article>
+          </div>
+
+          <article class="card mt-lg">
+            <h3>Zone Events (Click any row to seek video)</h3>
+            <div class="table-responsive mt-sm" style="max-height: 240px; overflow-y: auto;" tabindex="0" role="region" aria-label="Zone events table">
+              <table class="vt-table">
+                <thead><tr><th>Time / Frame</th><th>Track ID</th><th>Class</th><th>Zone</th><th>Event</th></tr></thead>
+                <tbody id="zoneEventsTableBody">
+                  <tr><td colspan="5" class="empty-cell">No zone crossings or entries recorded.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ==================== 7. ANALYSIS HISTORY VIEW ==================== -->
+        <section id="view-history" class="view hidden">
+          <div class="page-head results-header">
+            <div>
+              <h2>Analysis History</h2>
+              <p>View and manage your previous analysis jobs stored in PostgreSQL</p>
+            </div>
+            <div class="results-actions">
+              <input type="search" id="historySearchInput" class="search-input" placeholder="Search by filename..." aria-label="Search history by filename" />
+              <select id="historyStatusFilter" class="compact-select" aria-label="Filter jobs by status">
+                <option value="">All Statuses</option>
+                <option value="completed">Completed</option>
+                <option value="processing">Processing</option>
+                <option value="failed">Failed</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+              <button class="btn btn-secondary" id="refreshHistoryBtn" type="button">Refresh</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="spinner-row hidden" id="historySpinner">
+              <div class="spinner"></div>
+              <span>Loading history...</span>
+            </div>
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Analysis history table">
+              <table class="vt-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Filename</th>
+                    <th>Status</th>
+                    <th>Duration</th>
+                    <th>Processed On</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="historyTableBody">
+                  <tr><td colspan="6" class="empty-cell">No jobs recorded yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="pagination-bar" id="historyPaginationBar">
+              <span class="muted-inline" id="historyCountSummary">Showing 0 results</span>
+              <div class="pagination-controls" id="historyPaginationControls"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 8. SETTINGS VIEW ==================== -->
+        <section id="view-settings" class="view hidden">
+          <div class="page-head">
+            <div>
+              <h2>Settings</h2>
+              <p>Configure interface theme, database status, and default analysis preferences</p>
+            </div>
+          </div>
+
+          <div class="analytics-two-col">
+            <article class="card">
+              <h3>Appearance</h3>
+              <p class="muted-note">Switch between the VisionTrack Light theme and Dark theme.</p>
+              <div class="setting-row mt-sm">
+                <div>
+                  <strong>Interface Theme</strong>
+                  <p class="muted-inline">Persists automatically in your browser</p>
+                </div>
+                <button class="btn btn-primary btn-sm" id="settingsThemeBtn" type="button">Toggle Light / Dark</button>
+              </div>
+            </article>
+
+            <article class="card">
+              <h3>Database &amp; Backend</h3>
+              <p class="muted-note">PostgreSQL job metadata persistence and pipeline configuration.</p>
+              <div class="setting-row mt-sm">
+                <div>
+                  <strong>PostgreSQL Status</strong>
+                  <p class="muted-inline" id="settingsDbSummary">Checking connection...</p>
+                </div>
+                <button class="btn btn-secondary btn-sm" id="settingsCheckHealthBtn" type="button">Re-check</button>
+              </div>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
 
   <script src="/static/vendor/chart.umd.min.js"></script>
-  <script src="/static/js/seek.js?v=20261216a"></script>
-  <script src="/static/js/zone_editor.js?v=20261214b"></script>
-  <script src="/static/app.js?v=20261216c"></script>
+  <script src="/static/js/seek.js?v=20261221a"></script>
+  <script src="/static/js/zone_editor.js?v=20261221a"></script>
+  <script src="/static/app.js?v=20261221a"></script>
 </body>
 </html>

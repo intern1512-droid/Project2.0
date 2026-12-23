@@ -94,6 +94,9 @@ def create_app(manager: Optional[JobManager] = None) -> FastAPI:
 
     if STATIC_DIR.exists():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    samples_dir = BASE_DIR / "samples"
+    if samples_dir.exists():
+        app.mount("/samples", StaticFiles(directory=str(samples_dir)), name="samples")
 
     @app.middleware("http")
     async def no_cache_static_assets(request: Request, call_next):

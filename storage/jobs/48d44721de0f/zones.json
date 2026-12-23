@@ -1,0 +1,35 @@
+[
+  {
+    "name": "Sample",
+    "type": "area",
+    "color": "#7c3aed",
+    "shape": "rectangle",
+    "points": [
+      [
+        603.4,
+        278.4
+      ],
+      [
+        2449.2,
+        278.4
+      ],
+      [
+        2449.2,
+        657.8
+      ],
+      [
+        603.4,
+        657.8
+      ]
+    ],
+    "zone_id": "7c909f44ee",
+    "class_filter": [
+      "person",
+      "car",
+      "bicycle",
+      "motorcycle",
+      "bus",
+      "truck"
+    ]
+  }
+]

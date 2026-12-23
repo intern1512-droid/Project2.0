@@ -1,0 +1,53 @@
+{
+  "job_id": "c2027586f1b1",
+  "filename": "project_video.mp4",
+  "file_size_bytes": 6016824,
+  "duration_seconds": 29.532,
+  "fps": 59.935,
+  "frame_count": 1770,
+  "width": 848,
+  "height": 478,
+  "original_width": 848,
+  "original_height": 478,
+  "status": "uploaded",
+  "progress": 0.0,
+  "progress_message": "Ready to start analysis.",
+  "error": null,
+  "automatic_enhancement": true,
+  "quality_report": {
+    "sample_count": 59,
+    "sample_fps": 2.0,
+    "resolution": {
+      "width": 848,
+      "height": 478
+    },
+    "overall_score": 100.0,
+    "problem_frame_percentages": {
+      "blur": 0.0,
+      "low_light": 0.0,
+      "overexposure": 0.0,
+      "noise": 0.0,
+      "motion_blur": 0.0
+    },
+    "issues": [],
+    "recommendation": "Video quality looks adequate; keep original crops for OCR.",
+    "thresholds": {
+      "blur_laplacian_variance": 80.0,
+      "brightness_mean": 65.0,
+      "overexposed_fraction": 0.12,
+      "noise_mad": 14.0,
+      "motion_directional_ratio": 5.0
+    }
+  },
+  "video_info": null,
+  "summary": null,
+  "file_paths": {
+    "input_video": "C:\\Users\\adity\\OneDrive\\Desktop\\Project2.0\\Project2.0\\storage\\uploads\\c2027586f1b1_project_video.mp4",
+    "annotated_video": null,
+    "tracking_json": null
+  },
+  "started_at": null,
+  "completed_at": null,
+  "created_at": "2026-12-21T08:54:06.236474+00:00",
+  "updated_at": "2026-12-21T08:54:06.236509+00:00"
+}

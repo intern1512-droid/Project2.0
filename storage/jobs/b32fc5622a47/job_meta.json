@@ -1,0 +1,122 @@
+{
+  "job_id": "b32fc5622a47",
+  "filename": "traffic-demo-clip.mp4",
+  "file_size_bytes": 6031199,
+  "duration_seconds": 53.917,
+  "fps": 12.0,
+  "frame_count": 647,
+  "width": 768,
+  "height": 432,
+  "original_width": 768,
+  "original_height": 432,
+  "status": "completed",
+  "progress": 100.0,
+  "progress_message": "Analysis complete.",
+  "error": null,
+  "automatic_enhancement": true,
+  "frame_skip": 2,
+  "conf": 0.25,
+  "video_info": {
+    "filename": "b32fc5622a47_traffic-demo-clip.mp4",
+    "fps": 12.0,
+    "output_fps": 6.0,
+    "width": 768,
+    "height": 432,
+    "original_width": 768,
+    "original_height": 432,
+    "duration_seconds": 53.917,
+    "frame_count": 647,
+    "processed_frames": 324,
+    "frame_skip": 2,
+    "processing_time_seconds": 21.358,
+    "processing_fps": 15.17
+  },
+  "summary": {
+    "total_unique_objects": 9,
+    "category_counts": {
+      "humans": 4,
+      "vehicles": 5,
+      "animals": 0
+    },
+    "class_counts": {
+      "person": 4,
+      "bicycle": 2,
+      "car": 2,
+      "motorcycle": 1,
+      "bus": 0,
+      "truck": 0,
+      "bird": 0,
+      "cat": 0,
+      "dog": 0,
+      "horse": 0,
+      "sheep": 0,
+      "cow": 0
+    },
+    "detected_classes": {
+      "bicycle": 2,
+      "car": 2,
+      "motorcycle": 1,
+      "person": 4
+    },
+    "track_ids_by_class": {
+      "bicycle": [
+        12,
+        42
+      ],
+      "car": [
+        2,
+        28
+      ],
+      "motorcycle": [
+        43
+      ],
+      "person": [
+        1,
+        24,
+        33,
+        44
+      ]
+    },
+    "has_detections": true,
+    "anpr_enabled": true,
+    "plate_detection_enabled": true,
+    "plates_detected_count": 0,
+    "message": "Tracking completed successfully."
+  },
+  "quality_report": {
+    "issues": [
+      "blur"
+    ],
+    "resolution": {
+      "width": 768,
+      "height": 432
+    },
+    "sample_fps": 2.0,
+    "thresholds": {
+      "noise_mad": 14.0,
+      "brightness_mean": 65.0,
+      "overexposed_fraction": 0.12,
+      "blur_laplacian_variance": 80.0,
+      "motion_directional_ratio": 5.0
+    },
+    "sample_count": 108,
+    "overall_score": 77.2,
+    "recommendation": "Blurry video; enhancement may help, but verify original crops.",
+    "problem_frame_percentages": {
+      "blur": 75.9,
+      "noise": 0.0,
+      "low_light": 0.0,
+      "motion_blur": 0.0,
+      "overexposure": 0.0
+    }
+  },
+  "file_paths": {
+    "input_video": "C:\\Users\\adity\\OneDrive\\Desktop\\Project2.014\\Project2.014\\storage\\uploads\\b32fc5622a47_traffic-demo-clip.mp4",
+    "annotated_video": "C:\\Users\\adity\\OneDrive\\Desktop\\Project2.014\\Project2.014\\storage\\jobs\\b32fc5622a47\\b32fc5622a47_annotated.mp4",
+    "tracking_json": "C:\\Users\\adity\\OneDrive\\Desktop\\Project2.014\\Project2.014\\storage\\jobs\\b32fc5622a47\\b32fc5622a47_tracking.json"
+  },
+  "created_at": "2026-12-22T16:37:35.137058+05:30",
+  "updated_at": "2026-12-22T11:08:16.250033+00:00",
+  "started_at": "2026-12-22T16:37:47.090530+05:30",
+  "completed_at": "2026-12-22T11:08:16.250014+00:00"
+}

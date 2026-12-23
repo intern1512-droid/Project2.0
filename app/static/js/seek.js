@@ -341,6 +341,7 @@
     const dur = getDuration();
     const pct = Math.max(0, Math.min(100, (Number(seekState.videoEl.currentTime || 0) / dur) * 100));
     seekState.timelinePlayhead.style.left = `${pct}%`;
+    if (seekState.timelineTrack) seekState.timelineTrack.style.background = `linear-gradient(90deg, var(--primary) ${pct}%, var(--bg-muted) ${pct}%)`;
   }
 
   function renderTimelineMarkers() {
