@@ -696,3 +696,6 @@ def create_app(manager: Optional[JobManager] = None) -> FastAPI:
 
 
 app = create_app()
+
+from app.web.auth import setup_auth
+setup_auth(app)

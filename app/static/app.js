@@ -1819,8 +1819,9 @@
     if ($("dashEmptyUploadBtn")) $("dashEmptyUploadBtn").addEventListener("click", () => showView("upload"));
     if ($("dashViewAllBtn")) $("dashViewAllBtn").addEventListener("click", () => showView("history"));
     if ($("logoutResetBtn")) {
-      $("logoutResetBtn").addEventListener("click", () => {
-        showView("home");
+      $("logoutResetBtn").addEventListener("click", async () => {
+        await fetch("/auth/logout", { method: "POST" });
+        location.href = "/login";
       });
     }
 
@@ -2115,3 +2116,22 @@
   checkHealth();
   loadHistory();
 })();
+
+fetch("/auth/me").then(r => r.ok ? r.json() : null).then(me => {
+  if (!me) return;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const el = node.parentElement, text = node.nodeValue.trim();
+    if (text === "Admin") el.style.display = "none";
+    else if (text === "A") {
+      if (el.getBoundingClientRect().left > window.innerWidth / 2)
+        el.style.setProperty("display", "none", "important");  // top-right circle
+      else node.nodeValue = me.name[0];                       // sidebar circle
+    }
+    else node.nodeValue = node.nodeValue
+      .replace(/Welcome back/g, "Welcome")
+      .replace(/Aditya( Shinde)?/g, () => me.name);
+  }
+});

@@ -59,8 +59,8 @@
           <span>History</span>
         </button>
         <button class="nav-btn" data-view="settings" type="button">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          <span>Settings</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+          <span>Alerts &amp; Watchlist</span>
         </button>
       </nav>
 
@@ -1046,40 +1046,44 @@
           </div>
         </section>
 
-        <!-- ==================== 8. SETTINGS VIEW ==================== -->
+        <!-- ==================== 8. ALERTS & WATCHLIST VIEW ==================== -->
         <section id="view-settings" class="view hidden">
           <div class="page-head">
             <div>
-              <h2>Settings</h2>
-              <p>Configure interface theme, database status, and default analysis preferences</p>
+              <h2>Alerts &amp; Watchlist</h2>
+              <p id="alertStatus">Choose a video</p>
             </div>
           </div>
 
           <div class="analytics-two-col">
             <article class="card">
-              <h3>Appearance</h3>
-              <p class="muted-note">Switch between the VisionTrack Light theme and Dark theme.</p>
-              <div class="setting-row mt-sm">
-                <div>
-                  <strong>Interface Theme</strong>
-                  <p class="muted-inline">Persists automatically in your browser</p>
-                </div>
-                <button class="btn btn-primary btn-sm" id="settingsThemeBtn" type="button">Toggle Light / Dark</button>
-              </div>
+              <h3>Video &amp; Limits</h3>
+              <p><label>Video<br><select id="alertVideo" style="max-width:100%"></select></label></p>
+              <p><label>Location<br><input id="alertPlace" type="text" placeholder="e.g. NH48 near Kolhapur"></label></p>
+              <p><label>Speed limit (km/h)<br><input id="alertSpeed" type="number" min="1" value="80"></label></p>
+              <p><label>Congestion: more than this many vehicles at once<br><input id="alertCrowd" type="number" min="1" value="20"></label></p>
             </article>
 
             <article class="card">
-              <h3>Database &amp; Backend</h3>
-              <p class="muted-note">PostgreSQL job metadata persistence and pipeline configuration.</p>
-              <div class="setting-row mt-sm">
-                <div>
-                  <strong>PostgreSQL Status</strong>
-                  <p class="muted-inline" id="settingsDbSummary">Checking connection...</p>
-                </div>
-                <button class="btn btn-secondary btn-sm" id="settingsCheckHealthBtn" type="button">Re-check</button>
-              </div>
+              <h3>Number Plate Watchlist</h3>
+              <p class="muted-note">Plates read from this video. Tick the ones to watch.</p>
+              <div id="alertPlates" style="max-height:280px;overflow:auto"></div>
             </article>
           </div>
+
+          <article class="card">
+            <h3>Alerts</h3>
+            <ul id="alertList"></ul>
+            <p class="muted-note">Speeds are rough estimates from an uncalibrated camera. Do not use them as proof.</p>
+          </article>
+
+          <article class="card" style="overflow-x:auto">
+            <h3>Vehicles in This Video</h3>
+            <table style="width:100%;text-align:left;line-height:2">
+              <thead><tr><th>Number Plate</th><th>Type</th><th>First Seen</th><th>Est. Speed</th><th>Alert</th></tr></thead>
+              <tbody id="alertRows"></tbody>
+            </table>
+          </article>
         </section>
       </main>
     </div>
@@ -1089,5 +1093,6 @@
   <script src="/static/js/seek.js?v=20261221a"></script>
   <script src="/static/js/zone_editor.js?v=20261221a"></script>
   <script src="/static/app.js?v=20261221a"></script>
+  <script src="/static/js/alerts.js?v=1"></script>
 </body>
 </html>
