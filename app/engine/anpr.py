@@ -34,6 +34,10 @@ from app.services.plate_recovery import enhancement_candidates, plate_quality_me
 
 logger = logging.getLogger(__name__)
 
+# Limits on Gemini API usage.
+GEMINI_MAX_READS = 6  # per tracked vehicle
+GEMINI_MIN_PLATE_WIDTH = 40  # pixels
+
 # Indian license plate patterns:
 # 1. Standard state format: e.g., MH12AB1234, DL01C1234, KA05MXA9999
 INDIAN_STANDARD_PLATE_RE = re.compile(r"^[A-Z]{2}[0-9]{2}[A-Z]{1,3}[0-9]{4}$")
@@ -233,6 +237,28 @@ def is_valid_indian_plate(text: str) -> bool:
     return any(pattern.fullmatch(text) is not None for pattern in PLATE_FORMAT_REGEXES)
 
 
+_STATE_CODES = frozenset(
+    "AN AP AR AS BR CG CH DD DL DN GA GJ HP HR JH JK KA KL LA LD MH ML MN MP MZ "
+    "NL OD OR PB PY RJ SK TG TN TR TS UA UK UP WB".split()
+)
+# Letters the reader often mistakes, keyed by (position, letter read).
+_STATE_FIXES = {(0, "W"): "M", (0, "N"): "M", (0, "H"): "M", (1, "M"): "H", (1, "N"): "H"}
+
+
+def _fix_state_code(plate: str) -> str:
+    """Repair an impossible state code only when exactly one known code fits."""
+    code = plate[:2]
+    if code in _STATE_CODES:
+        return plate
+    options = set()
+    for (position, seen), actual in _STATE_FIXES.items():
+        if code[position] == seen:
+            candidate = code[:position] + actual + code[position + 1:]
+            if candidate in _STATE_CODES:
+                options.add(candidate)
+    return options.pop() + plate[2:] if len(options) == 1 else plate
+
+
 def correct_indian_plate_ocr(cleaned_text: str) -> str:
     """Apply position-aware OCR confusion correction (0/O, 1/I, 8/B, 5/S) for Indian plates."""
     s = clean_plate_text(cleaned_text)
@@ -261,7 +287,7 @@ def correct_indian_plate_ocr(cleaned_text: str) -> str:
             + _apply_char_map(s[-4:], _LETTER_TO_DIGIT)
         )
         if INDIAN_STANDARD_PLATE_RE.match(std_candidate):
-            return std_candidate
+            return _fix_state_code(std_candidate)
 
     return s
 
@@ -394,6 +420,17 @@ def preprocess_plate_crop(crop: np.ndarray, target_min_width: int = 240) -> np.n
         11,
     )
     return thresh
+
+
+def enlarge_plate_gray(crop: np.ndarray, target_min_width: int = 320) -> np.ndarray:
+    """Enlarged grayscale plate that keeps the soft letter edges."""
+    if crop is None or crop.size == 0:
+        return crop
+    h, w = crop.shape[:2]
+    if 0 < w < target_min_width:
+        scale = min(4.0, float(target_min_width) / float(w))
+        crop = cv2.resize(crop, (int(round(w * scale)), int(round(h * scale))), interpolation=cv2.INTER_CUBIC)
+    return cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY) if crop.ndim == 3 else crop
 
 
 class PlateVoteAggregator:
@@ -759,6 +796,7 @@ class AnprProcessor:
         self._selected_crops: Dict[int, List[Dict[str, Any]]] = defaultdict(list)
         self._crop_hashes: Dict[int, List[Tuple[str, str]]] = defaultdict(list)
         self._vehicle_seen_counts: Dict[int, int] = defaultdict(int)
+        self._gemini_calls: Dict[int, int] = defaultdict(int)
         self._track_centroids: Dict[int, Deque[Tuple[float, float]]] = defaultdict(lambda: deque(maxlen=10))
         self._track_areas: Dict[int, Deque[float]] = defaultdict(lambda: deque(maxlen=10))
 
@@ -788,6 +826,18 @@ class AnprProcessor:
     def _hash_distance(first: str, second: str) -> int:
         return sum(a != b for a, b in zip(first, second))
 
+    def _read_plate(self, image: np.ndarray) -> OcrResult:
+        """Read grayscale and black-and-white versions and keep the better result."""
+        engine = self._get_ocr()
+        if getattr(engine, "name", "") in ("gemini", "platerecognizer"):
+            # One call, with the colour image, to limit API usage.
+            return engine.recognize(image)
+        results = [
+            engine.recognize(enlarge_plate_gray(image)),
+            engine.recognize(preprocess_plate_crop(image)),
+        ]
+        return max(results, key=lambda r: (postprocess_plate_text(r.text)[1], r.confidence))
+
     def process_vehicle(
         self,
         frame: np.ndarray,
@@ -812,6 +862,10 @@ class AnprProcessor:
         seen_idx = self._vehicle_seen_counts[track_id]
         self._vehicle_seen_counts[track_id] += 1
         if seen_idx % self.frame_interval != 0:
+            return best_so_far, None
+
+        use_gemini = getattr(self._get_ocr(), "name", "") in ("gemini", "platerecognizer")
+        if use_gemini and self._gemini_calls[track_id] >= GEMINI_MAX_READS:
             return best_so_far, None
 
         veh_crop = crop_region(frame, vehicle_bbox, pad=0)
@@ -848,6 +902,8 @@ class AnprProcessor:
 
         candidates.sort(key=lambda item: item[2]["clarity_score"], reverse=True)
         top_plate, plate_crop, clarity_metrics = candidates[0]
+        if use_gemini and plate_crop.shape[1] < GEMINI_MIN_PLATE_WIDTH:
+            return best_so_far, None
         crop_hash = self._perceptual_hash(plate_crop)
         if any(
             self._hash_distance(crop_hash, prior_hash) <= 5
@@ -917,6 +973,10 @@ class AnprProcessor:
                 }
             ]
 
+        if use_gemini:
+            self._gemini_calls[track_id] += 1
+            variants = [v for v in variants if v["variant"] == "original"] or variants[:1]
+
         enhanced_paths: Dict[str, str] = {}
         self.crop_records.append(
             {
@@ -939,9 +999,7 @@ class AnprProcessor:
                 enhanced_paths[variant_name] = str(enhanced_path)
                 self.cache_paths.add(str(enhanced_path))
             try:
-                ocr_res: OcrResult = self._get_ocr().recognize(
-                    preprocess_plate_crop(variant["image"])
-                )
+                ocr_res: OcrResult = self._read_plate(variant["image"])
             except Exception:
                 logger.exception(
                     "OCR failed for track #%s frame %s variant %s.",

@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
+import base64
+import json
+import logging
+import os
+import time
+import urllib.request
+import uuid
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
+import cv2
 import numpy as np
 
 from app.config import ANPR_OCR_ENGINE
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -147,6 +157,108 @@ class PaddleOcrEngine(BaseOcrEngine):
         )
 
 
+class GeminiOcrEngine(BaseOcrEngine):
+    """Read a plate image with the Gemini API, falling back to EasyOCR if the call fails."""
+
+    name = "gemini"
+    PROMPT = (
+        "This is a cropped vehicle number plate, probably Indian, possibly on two lines. "
+        "Reply with only the characters on the registration, using A-Z and 0-9 without spaces. "
+        "Ignore the IND mark and stickers. Do not guess or complete characters. "
+        "If any registration character is unclear, reply UNREADABLE."
+    )
+
+    def __init__(self) -> None:
+        self.api_key = os.getenv("GEMINI_API_KEY", "").strip()
+        self.model = os.getenv("GEMINI_MODEL", "").strip() or "gemini-3.8-flash"
+        self._fallback = EasyOcrEngine()
+
+    def recognize(self, image: np.ndarray) -> OcrResult:
+        if image is None or image.size == 0:
+            return OcrResult(text="", confidence=0.0)
+        if not self.api_key:
+            logger.warning("GEMINI_API_KEY is not set; using EasyOCR.")
+            return self._fallback.recognize(image)
+        try:
+            ok, encoded = cv2.imencode(".png", image)
+            if not ok:
+                raise ValueError("Could not encode the plate image.")
+            body = {"contents": [{"parts": [
+                {"inline_data": {"mime_type": "image/png",
+                                 "data": base64.b64encode(encoded.tobytes()).decode("ascii")}},
+                {"text": self.PROMPT},
+            ]}]}
+            request = urllib.request.Request(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent",
+                data=json.dumps(body).encode("utf-8"),
+                headers={"Content-Type": "application/json", "x-goog-api-key": self.api_key},
+            )
+            with urllib.request.urlopen(request, timeout=20) as response:
+                payload = json.load(response)
+            parts = payload["candidates"][0]["content"]["parts"]
+            answer = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+        except Exception as exc:
+            logger.warning("Gemini plate reading failed (%s); using EasyOCR.", exc)
+            return self._fallback.recognize(image)
+
+        text = "".join(ch for ch in answer.upper() if ch.isalnum())
+        if "UNREADABLE" in text or not 6 <= len(text) <= 11:
+            return OcrResult(text="", confidence=0.0)
+        # Gemini gives no measured probability; this is a fixed score used for voting.
+        return OcrResult(text=text, confidence=0.85)
+
+
+class PlateRecognizerOcrEngine(BaseOcrEngine):
+    """Read a plate image with Plate Recognizer, falling back to EasyOCR if the call fails."""
+
+    name = "platerecognizer"
+    URL = "https://api.platerecognizer.com/v1/plate-reader/"
+
+    def __init__(self) -> None:
+        self.token = os.getenv("PLATE_RECOGNIZER_TOKEN", "").strip()
+        self._fallback = EasyOcrEngine()
+        self._last_call = 0.0
+
+    def _send(self, image_bytes: bytes) -> dict:
+        boundary = uuid.uuid4().hex
+        body = (
+            f'--{boundary}\r\nContent-Disposition: form-data; name="regions"\r\n\r\nin\r\n'
+            f'--{boundary}\r\nContent-Disposition: form-data; name="upload"; filename="plate.jpg"\r\n'
+            "Content-Type: image/jpeg\r\n\r\n"
+        ).encode() + image_bytes + f"\r\n--{boundary}--\r\n".encode()
+        request = urllib.request.Request(self.URL, data=body, headers={
+            "Authorization": f"Token {self.token}",
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+        })
+        # Leave a gap between calls because the free plan is rate limited.
+        time.sleep(max(0.0, 1.1 - (time.monotonic() - self._last_call)))
+        self._last_call = time.monotonic()
+        with urllib.request.urlopen(request, timeout=20) as response:
+            return json.load(response)
+
+    def recognize(self, image: np.ndarray) -> OcrResult:
+        if image is None or image.size == 0:
+            return OcrResult(text="", confidence=0.0)
+        if not self.token:
+            logger.warning("PLATE_RECOGNIZER_TOKEN is not set; using EasyOCR.")
+            return self._fallback.recognize(image)
+        try:
+            # A margin around a tight crop helps the service locate the plate.
+            pad = max(20, image.shape[1] // 4)
+            padded = cv2.copyMakeBorder(image, pad, pad, pad, pad, cv2.BORDER_REPLICATE)
+            ok, encoded = cv2.imencode(".jpg", padded, [cv2.IMWRITE_JPEG_QUALITY, 95])
+            if not ok:
+                raise ValueError("Could not encode the plate image.")
+            results = self._send(encoded.tobytes()).get("results") or []
+        except Exception as exc:
+            logger.warning("Plate Recognizer failed (%s); using EasyOCR.", exc)
+            return self._fallback.recognize(image)
+        if not results:
+            return OcrResult(text="", confidence=0.0)
+        best = max(results, key=lambda r: r.get("score", 0.0))
+        return OcrResult(text=str(best.get("plate", "")).upper(), confidence=float(best.get("score", 0.0)))
+
+
 def create_ocr_engine(engine_name: str = ANPR_OCR_ENGINE) -> BaseOcrEngine:
     """Instantiate the configured OCR engine by name ('easyocr' or 'paddleocr')."""
     normalized = (engine_name or "easyocr").strip().lower()
@@ -154,6 +266,10 @@ def create_ocr_engine(engine_name: str = ANPR_OCR_ENGINE) -> BaseOcrEngine:
         return EasyOcrEngine()
     if normalized == "paddleocr":
         return PaddleOcrEngine()
+    if normalized == "gemini":
+        return GeminiOcrEngine()
+    if normalized == "platerecognizer":
+        return PlateRecognizerOcrEngine()
     raise ValueError(
-        f"Unsupported ANPR_OCR_ENGINE '{engine_name}'. Expected 'easyocr' or 'paddleocr'."
+        f"Unsupported ANPR_OCR_ENGINE '{engine_name}'. Expected 'easyocr', 'paddleocr', 'gemini' or 'platerecognizer'."
     )

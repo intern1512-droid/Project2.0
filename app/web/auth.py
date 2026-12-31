@@ -222,8 +222,17 @@ def setup_auth(app: FastAPI) -> None:
             else:
                 msg = EmailMessage()
                 msg["Subject"], msg["To"] = "Reset your VisionTrack password", email
-                msg["From"] = os.getenv("SMTP_USER", "")
-                msg.set_content(f"Open this link within 30 minutes:\n{link}")
+                msg["From"] = f'VisionTrack <{os.getenv("SMTP_USER", "")}>'
+                msg.set_content("We received a request to reset your VisionTrack password.\n\n"
+                                f"Open this link within 30 minutes:\n{link}\n\n"
+                                "If you didn't ask for this, ignore this email.")
+                msg.add_alternative(f"""\
+<div style="font-family:Arial,sans-serif;font-size:15px;color:#141a2e;line-height:1.5">
+  <h2 style="margin:0 0 12px">VisionTrack</h2>
+  <p>Hello, we received a request to reset your password.</p>
+  <p><a href="{link}" style="display:inline-block;background:#2563eb;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px">Reset password</a></p>
+  <p style="font-size:13px;color:#59617a">This link expires in 30 minutes. If you didn't ask for this, ignore this email.</p>
+</div>""", subtype="html")
                 try:
                     with smtplib.SMTP(os.getenv("SMTP_HOST"), int(os.getenv("SMTP_PORT", "587")), timeout=10) as s:
                         s.starttls()
