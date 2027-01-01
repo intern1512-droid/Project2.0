@@ -2118,20 +2118,17 @@
 })();
 
 fetch("/auth/me").then(r => r.ok ? r.json() : null).then(me => {
-  if (!me) return;
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  const nodes = [];
-  while (walker.nextNode()) nodes.push(walker.currentNode);
-  for (const node of nodes) {
-    const el = node.parentElement, text = node.nodeValue.trim();
-    if (text === "Admin") el.style.display = "none";
-    else if (text === "A") {
-      if (el.getBoundingClientRect().left > window.innerWidth / 2)
-        el.style.setProperty("display", "none", "important");  // top-right circle
-      else node.nodeValue = me.name[0];                       // sidebar circle
-    }
-    else node.nodeValue = node.nodeValue
-      .replace(/Welcome back/g, "Welcome")
-      .replace(/Aditya( Shinde)?/g, () => me.name);
+  if (!me || !me.name) return;
+  const roleEl = document.querySelector(".sidebar-user-role");
+  if (roleEl) roleEl.style.display = "none";
+  const topbarAvatar = document.querySelector(".topbar-avatar");
+  if (topbarAvatar) topbarAvatar.style.setProperty("display", "none", "important");
+  const sidebarAvatar = document.querySelector(".sidebar-user .avatar-circle");
+  if (sidebarAvatar) sidebarAvatar.textContent = me.name[0];
+  const sidebarName = document.querySelector(".sidebar-user-name");
+  if (sidebarName) sidebarName.textContent = me.name;
+  const welcomeHeading = document.querySelector(".welcome-copy h1");
+  if (welcomeHeading && welcomeHeading.firstChild && welcomeHeading.firstChild.nodeType === Node.TEXT_NODE) {
+    welcomeHeading.firstChild.nodeValue = `Welcome, ${me.name}! `;
   }
 });

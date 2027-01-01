@@ -116,7 +116,7 @@ def create_app(manager: Optional[JobManager] = None) -> FastAPI:
         )
 
     @app.get("/api/health")
-    async def health_check() -> Dict[str, Any]:
+    def health_check() -> Dict[str, Any]:
         jm: JobManager = app.state.job_manager
         connected, db_error = jm.repo.check_connection()
         return {
@@ -646,7 +646,7 @@ def create_app(manager: Optional[JobManager] = None) -> FastAPI:
         )
 
     @app.get("/api/history")
-    async def get_history(limit: int = 50) -> Dict[str, Any]:
+    def get_history(limit: int = 50) -> Dict[str, Any]:
         jm: JobManager = app.state.job_manager
         safe_limit = max(1, min(limit, 200))
         items, db_connected, db_error = jm.repo.list_history(limit=safe_limit)
