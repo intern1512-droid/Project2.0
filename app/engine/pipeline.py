@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import ctypes
 import gc
+import os
+from dataclasses import asdict
 import json
 import logging
 import sys
@@ -439,6 +441,9 @@ def process_video(
                         vehicle_bbox=det.bbox,
                         timestamp_sec=frame_ts,
                     )
+                    plates.remember_vehicle(
+                        frame, resized.shape, tid, det.class_name, det.bbox, frame_idx, frame_ts
+                    )
                     for plate_record in plates.readings[readings_before:]:
                         plate_readings.append(
                             {
@@ -559,6 +564,16 @@ def process_video(
         raise VideoProcessingError("No frames could be processed from the video.")
 
     _notify(progress_callback, 89.0, "Temporal voting and final plate aggregation...")
+
+    # Second pass: read plates again for vehicles that look faster than the limit.
+    if isinstance(plates, AnprProcessor):
+        _notify(progress_callback, 90.0, "Re-reading plates of speeding vehicles...")
+        limit = float(os.getenv("SPEED_REREAD_KMH", "30"))
+        for tid, points in track_points.items():
+            if cancel_event is not None and cancel_event.is_set():
+                raise JobCancelledError("Video processing was cancelled by the user.")
+            if _estimate_speed_kmh(points, meta.fps, frame_skip) > limit:
+                plate_readings.extend(asdict(record) for record in plates.reread_vehicle(tid))
 
     # Release YOLO/PyTorch memory back to OS before spawning FFmpeg H.264 encode
     plates.release_model()

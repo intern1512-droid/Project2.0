@@ -38,6 +38,10 @@ logger = logging.getLogger(__name__)
 GEMINI_MAX_READS = 6  # per tracked vehicle
 GEMINI_MIN_PLATE_WIDTH = 40  # pixels
 
+# Second pass for speeding vehicles.
+REREAD_VIEWS = 10  # vehicle frames kept per track
+REREAD_FRAMES = 5  # plate readings (API lookups) per speeding vehicle
+
 # Indian license plate patterns:
 # 1. Standard state format: e.g., MH12AB1234, DL01C1234, KA05MXA9999
 INDIAN_STANDARD_PLATE_RE = re.compile(r"^[A-Z]{2}[0-9]{2}[A-Z]{1,3}[0-9]{4}$")
@@ -797,6 +801,7 @@ class AnprProcessor:
         self._crop_hashes: Dict[int, List[Tuple[str, str]]] = defaultdict(list)
         self._vehicle_seen_counts: Dict[int, int] = defaultdict(int)
         self._gemini_calls: Dict[int, int] = defaultdict(int)
+        self._best_views: Dict[int, list] = {}
         self._track_centroids: Dict[int, Deque[Tuple[float, float]]] = defaultdict(lambda: deque(maxlen=10))
         self._track_areas: Dict[int, Deque[float]] = defaultdict(lambda: deque(maxlen=10))
 
@@ -825,6 +830,83 @@ class AnprProcessor:
     @staticmethod
     def _hash_distance(first: str, second: str) -> int:
         return sum(a != b for a, b in zip(first, second))
+
+    def remember_vehicle(self, frame: np.ndarray, resized_shape, track_id: int, class_name: str,
+                         bbox: List[int], frame_index: int, timestamp_sec: float) -> None:
+        """Keep the sharpest, largest full-resolution views of each vehicle for a second pass."""
+        if not self.enabled or class_name not in ANPR_VEHICLE_CLASSES:
+            return
+        sx = frame.shape[1] / float(resized_shape[1])
+        sy = frame.shape[0] / float(resized_shape[0])
+        x1, y1, x2, y2 = bbox
+        crop = crop_region(frame, [int(x1 * sx), int(y1 * sy), int(x2 * sx), int(y2 * sy)], pad=0)
+        if crop.size == 0:
+            return
+        gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
+        score = float(cv2.Laplacian(gray, cv2.CV_64F).var()) * gray.size
+        views = self._best_views.setdefault(track_id, [])
+        if len(views) >= REREAD_VIEWS and score <= views[-1][0]:
+            return
+        ok, encoded = cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 95])
+        if ok:
+            views.append((score, frame_index, timestamp_sec, encoded))
+            views.sort(key=lambda item: item[0], reverse=True)
+            del views[REREAD_VIEWS:]
+
+    def reread_vehicle(self, track_id: int) -> List[PlateReadingRecord]:
+        """Read the plate again from the best stored views of one vehicle."""
+        best = self.aggregator.get_best_plate(track_id)
+        if best and best.get("is_valid_format") and not best.get("plate_uncertain"):
+            return []
+        already_read = {r.frame for r in self.aggregator.get_readings(track_id)}
+        found = []
+        for _score, frame_index, ts, encoded in self._best_views.get(track_id, []):
+            if frame_index in already_read:
+                continue
+            vehicle = cv2.imdecode(encoded, cv2.IMREAD_COLOR)
+            try:
+                detections = self.plate_detector.detect_plates(vehicle)
+            except Exception:
+                logger.exception("Second-pass plate detection failed for track #%s.", track_id)
+                continue
+            if not detections:
+                continue
+            det = max(detections, key=lambda d: d.confidence)
+            plate = crop_region(vehicle, det.bbox, pad=3)
+            if plate.size == 0 or plate.shape[1] < GEMINI_MIN_PLATE_WIDTH:
+                continue
+            sharpness = float(cv2.Laplacian(cv2.cvtColor(plate, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var())
+            found.append((sharpness * plate.shape[1], sharpness, frame_index, ts, det, plate))
+
+        records: List[PlateReadingRecord] = []
+        for _rank, sharpness, frame_index, ts, det, plate in sorted(found, key=lambda f: f[0], reverse=True)[:REREAD_FRAMES]:
+            try:
+                result = self._read_plate(plate)
+            except Exception:
+                logger.exception("Second-pass OCR failed for track #%s.", track_id)
+                continue
+            text, valid = postprocess_plate_text(result.text)
+            if not text:
+                continue
+            path = None
+            if self.plates_dir is not None:
+                self.plates_dir.mkdir(parents=True, exist_ok=True)
+                file = self.plates_dir / f"reread_{track_id}_f{frame_index}.jpg"
+                if cv2.imwrite(str(file), plate):
+                    path = str(file)
+            record = PlateReadingRecord(
+                track_id=track_id, frame=frame_index, raw_text=result.text, cleaned_text=text,
+                confidence=round(max(0.0, min(1.0, result.confidence * 0.8 + det.confidence * 0.2)), 4),
+                crop_path=path, is_valid_format=valid, timestamp_sec=ts,
+                det_confidence=float(det.confidence), sharpness=sharpness,
+                crop_width=plate.shape[1], crop_height=plate.shape[0],
+                clarity_score=min(1.0, plate.shape[1] / 200.0),
+                normalized=clean_plate_text(result.text) != text, original_crop_path=path,
+            )
+            self.aggregator.add_reading(record)
+            self.readings.append(record)
+            records.append(record)
+        return records
 
     def _read_plate(self, image: np.ndarray) -> OcrResult:
         """Read grayscale and black-and-white versions and keep the better result."""
